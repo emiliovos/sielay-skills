@@ -28,12 +28,12 @@ El script imprime una liga con un código. La abres con tu sesión de sielay, re
 ## El MCP de sielay (desde la 1.5.0)
 
 El plugin trae el servidor MCP `sielay` (`.mcp.json`, `https://sielay.cloud/mcp`) sin un token fijo:
-- Al conectar, Claude Code corre `bin/sielay-mcp-headers.sh`. Ese helper lee `~/.claude/sielay-link/token`, lo cambia en el hub por un token MCP nuevo (`POST /api/up/mcp-token`) y se lo da a Claude Code como cabecera `Authorization`.
+- Al conectar, Claude Code corre `scripts/sielay-mcp-headers.sh`. Ese helper lee `~/.claude/sielay-link/token`, lo cambia en el hub por un token MCP nuevo (`POST /api/up/mcp-token`) y se lo da a Claude Code como cabecera `Authorization`.
 - **El token MCP dura 30 días y no se guarda en disco.** Cada uso lo renueva otros 30 días, sin pasar de 60 desde que se emitió. Cada conexión pide uno nuevo; cada máquina guarda hasta 50 tokens vivos y, al rebasarlos, se revoca el de uso más viejo. Claude Code no vuelve a correr el helper ante un 401, así que una sesión que pasa 30 días sin usarse, o que llega a los 60, pierde el MCP hasta reconectarlo con `/mcp` o `/reload-plugins`, sin repetir `/up`.
 - **Actúa como miembro.** Un admin solo tiene herramientas de admin si aprobó la máquina con «MCP admin» y sigue siendo admin.
 - Revocar la máquina en sielay corta su MCP en la siguiente llamada.
 - **Solo máquinas conectadas con `/up`.** Un token de link anterior no da MCP: el hub responde `mcp_not_enabled` hasta que la máquina pase otra vez por `/up`.
-- **Con Node 18 o más reciente** el helper corre `bin/sielay-mcp-headers.mjs`. **Sin Node**, que es lo normal con Claude Code nativo, hace lo mismo en `sh` con `curl`. La credencial le llega a `curl` por stdin, nunca en argv.
+- **Con Node 18 o más reciente** el helper corre `scripts/sielay-mcp-headers.mjs`. **Sin Node**, que es lo normal con Claude Code nativo, hace lo mismo en `sh` con `curl`. La credencial le llega a `curl` por stdin, nunca en argv.
 - **Falla cerrado:** sin el archivo, o ante una respuesta que no es un token, sale con error y un mensaje sin secretos.
 - El helper solo lee el archivo. Si guardaste un `link_token` en `/plugin`, el MCP no lo ve: quítalo de ahí.
 - Si tenías un MCP `sielay` propio con token fijo (`claude mcp list`), quítalo con `claude mcp remove sielay`.
@@ -333,7 +333,7 @@ Desde la 1.14.2 cada línea del cuerpo y del adjunto va detrás de «│ », igu
 
 Si la sesión que escribe está en la misma máquina, dice «desde esta máquina». El proyecto sale del `project_label` que el hub manda en `from.project`; con un hub que no lo manda, ese dato no aparece y la dirección queda en el último renglón.
 
-- **Adaptador `socket`, el de por omisión.** El plugin corre `bin/sielay-link-socket-write.mjs` con Node. Ese proceso escribe en el socket de mensajes de la sesión (`CLAUDE_CODE_MESSAGING_SOCKET`).
+- **Adaptador `socket`, el de por omisión.** El plugin corre `scripts/sielay-link-socket-write.mjs` con Node. Ese proceso escribe en el socket de mensajes de la sesión (`CLAUDE_CODE_MESSAGING_SOCKET`).
   - Claude Code lo presenta como un mensaje de otra sesión, verificado.
   - A media tarea entra en el siguiente límite de herramienta. Con la sesión en idle abre un turno.
   - El ack `injected` significa «escrito en el socket».
@@ -410,7 +410,7 @@ Desde la 1.1.0, `/si:build-auto` llama a `link_build_stage` en cada cambio de et
   - Cualquier otro valor se rechaza al cargar.
   - Las redirecciones las sigue Claude Code, no el plugin. Entre orígenes distintos quita todas las cabeceras salvo accept y content-type, así que el token no sale de esos orígenes.
 - **Red y procesos acotados:**
-  - solo `mod/link-hub-client.js` y el helper del MCP (`bin/sielay-mcp-headers.*`, una sola petición a `/api/up/mcp-token`) hacen peticiones de red;
+  - solo `mod/link-hub-client.js` y el helper del MCP (`scripts/sielay-mcp-headers.*`, una sola petición a `/api/up/mcp-token`) hacen peticiones de red;
   - solo `mod/link-delivery-adapter.js` corre procesos del sistema: Node para el socket, `sh` para el archivo del token, y `tmux` y `hostname` para el nombre.
 - **`.mcp.json` fijo:** la compuerta exige exactamente el servidor `sielay` en `https://sielay.cloud/mcp` con el helper del plugin.
 - **Helpers fijados:** los dos helpers del MCP corren en cada conexión, fuera del motor, así que la compuerta fija su sha256. Cambiar cualquiera de los dos obliga a actualizar el pin en el mismo PR. El `.mjs` además solo puede importar `node:fs`, `node:os` y `node:path`.

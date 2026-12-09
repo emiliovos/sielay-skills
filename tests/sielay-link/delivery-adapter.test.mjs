@@ -21,7 +21,7 @@ function fakeProc(answer) {
   }
 }
 
-const HELPER = '/plugin/bin/sielay-link-socket-write.mjs'
+const HELPER = '/plugin/scripts/sielay-link-socket-write.mjs'
 
 test('detect: node present → socket; missing or failing → prompt', async () => {
   const yes = createDeliveryAdapter({ proc: fakeProc(() => ({ exitCode: 0, stdout: 'v22.1.0\n', stderr: '' })), helperPath: HELPER, submitPrompt: async () => {} })

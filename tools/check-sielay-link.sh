@@ -31,8 +31,8 @@ ALLOWED_ORIGINS='https://sielay.cloud https://sielay.vostec.mx'
 # --- Exact file allow-list; no symlinks. `.claude-plugin/types/` and the top-level
 # `tsconfig.json` are what the engine lays beside a mod it loads from a folder
 # (both git-ignored), so they are skipped.
-allowed=".gitignore .claude-plugin .claude-plugin/plugin.json .claude-plugin/icon.png .mcp.json hooks hooks/hooks.json bin
-bin/sielay-link-socket-write.mjs bin/sielay-mcp-headers.mjs bin/sielay-mcp-headers.sh types types/index.d.ts README.md tests tests/sielay-link-mod.test.ts
+allowed=".gitignore .claude-plugin .claude-plugin/plugin.json .claude-plugin/icon.png .mcp.json hooks hooks/hooks.json scripts
+scripts/sielay-link-socket-write.mjs scripts/sielay-mcp-headers.mjs scripts/sielay-mcp-headers.sh types types/index.d.ts README.md tests tests/sielay-link-mod.test.ts
 mod mod/sielay-link-mod.js mod/link-band.jsx mod/link-pane.jsx mod/link-commands.js mod/link-delivery-adapter.js
 mod/link-hub-client.js mod/link-inbound-framing.js mod/link-inbound-handler.js mod/link-launch-mode.js mod/link-mode-carry.js mod/link-mode-freshness.js
 mod/link-pairing.js mod/link-poll-loop.js mod/link-run-gate.js mod/link-runtime.js mod/link-session-name-resolution.js
@@ -89,15 +89,15 @@ if hj != {"modules": ["../mod/sielay-link-mod.js"]}:
     out.append('hooks.json: must be exactly {"modules": ["../mod/sielay-link-mod.js"]}')
 # The only MCP server is sielay's, on the hub, authenticated by the plugin's own helper.
 want_mcp = {"mcpServers": {"sielay": {"type": "http", "url": "https://sielay.cloud/mcp",
-            "headersHelper": 'sh "${CLAUDE_PLUGIN_ROOT}/bin/sielay-mcp-headers.sh"'}}}
+            "headersHelper": 'sh "${CLAUDE_PLUGIN_ROOT}/scripts/sielay-mcp-headers.sh"'}}}
 if mj != want_mcp:
-    out.append(".mcp.json: must be exactly the sielay server on https://sielay.cloud/mcp with bin/sielay-mcp-headers.sh")
+    out.append(".mcp.json: must be exactly the sielay server on https://sielay.cloud/mcp with scripts/sielay-mcp-headers.sh")
 print("\n".join(out))
 PY
 ); then :; else err "manifest check could not run"; fi
 if [ -n "$out" ]; then echo "$out" | sed 's/^/ERROR: /' >&2; fail=1; fi
 
-# --- Runtime code rules (mod/ and bin/; the engine test file is exempt). They
+# --- Runtime code rules (mod/ and scripts/; the engine test file is exempt). They
 # run on a copy with comments stripped, so prose and JSDoc types never match.
 # The stripper tracks strings and template literals (nested `${}` included):
 # `//` inside a string is never taken for a comment, so `' //'; $.process.run()`
@@ -147,7 +147,7 @@ def strip_comments(text):
         out.append(c); i += 1
     return "".join(out)
 
-for sub in ("mod", "bin"):
+for sub in ("mod", "scripts"):
     for f in sorted((root / sub).rglob("*")):
         if not f.is_file():
             continue
@@ -157,7 +157,7 @@ for sub in ("mod", "bin"):
         # Shell is not JS: an unquoted URL's `//` would read as a comment, so .sh is copied as is.
         out.write_text(text if f.suffix == ".sh" else strip_comments(text), encoding="utf-8")
 PY
-code=("$src/mod" "$src/bin")
+code=("$src/mod" "$src/scripts")
 only_in() { # pattern allowed-file[,allowed-file...] description
   local hits f
   hits=$(grep -rnE "$1" "${code[@]}" || true)
@@ -178,21 +178,21 @@ forbid '\$\s*\[|\$\.[A-Za-z]+\s*\[|\$\?\.' '$ must be spelled $.noun.event(...):
 forbid '\}\s*=\s*\$\b|=\s*\$\.[A-Za-z]+\s*[;,)]|=\s*\$\s*[;,)]' 'no destructuring of $ or aliasing a noun of $'
 forbid 'fs\.write|socketPath' '$.fs.write and socket fetches are not used'
 # The MCP headersHelper is the other network caller: one POST to the hub's /api/up/mcp-token,
-# with fetch (Node) or curl (bin/sielay-mcp-headers.sh, when Node is missing; the file
+# with fetch (Node) or curl (scripts/sielay-mcp-headers.sh, when Node is missing; the file
 # allow-list keeps it the only shell script, and the JS cannot spawn processes).
-only_in 'fetch\(' 'mod/link-hub-client.js,bin/sielay-mcp-headers.mjs' 'network call (fetch)'
+only_in 'fetch\(' 'mod/link-hub-client.js,scripts/sielay-mcp-headers.mjs' 'network call (fetch)'
 
 # The two helpers run on every MCP connection, outside the engine's `$` model (--engine never sees
 # them) and the shell one outside every JS text rule. So they are pinned: any change to either has to
 # update its sha256 here, in the same reviewed PR. The JS helper may also import only node:fs,
 # node:os and node:path, and never reach a module loader, vm, workers or native code.
-for pin in "bin/sielay-mcp-headers.sh=5425e00f02f56c6e412778bf2cfe16a8c20887cbd141b59b10fbb3cf4523b3fe" "bin/sielay-mcp-headers.mjs=1aa30de932602ecc95d7d7122b68a3cf64994af5a643d5b517b1c3c75b881851"; do
+for pin in "scripts/sielay-mcp-headers.sh=5425e00f02f56c6e412778bf2cfe16a8c20887cbd141b59b10fbb3cf4523b3fe" "scripts/sielay-mcp-headers.mjs=1aa30de932602ecc95d7d7122b68a3cf64994af5a643d5b517b1c3c75b881851"; do
   f="${pin%%=*}"; want="${pin#*=}"
   got=$(python3 -c 'import hashlib, sys; print(hashlib.sha256(open(sys.argv[1], "rb").read()).hexdigest())' "$root/$f" 2>/dev/null || true)
   [ "$got" = "$want" ] || err "$f changed (sha256 $got): review it and update its pin in tools/check-sielay-link.sh"
 done
-if hits=$(grep -nE '^[[:space:]]*import\b|\bimport[[:space:]]*\(' "$src/bin/sielay-mcp-headers.mjs" | grep -vE "^[0-9]+:import \{ [A-Za-z, ]+ \} from 'node:(fs|os|path)'$"); then
-  echo "$hits" >&2; err "bin/sielay-mcp-headers.mjs may only import from node:fs, node:os and node:path"
+if hits=$(grep -nE '^[[:space:]]*import\b|\bimport[[:space:]]*\(' "$src/scripts/sielay-mcp-headers.mjs" | grep -vE "^[0-9]+:import \{ [A-Za-z, ]+ \} from 'node:(fs|os|path)'$"); then
+  echo "$hits" >&2; err "scripts/sielay-mcp-headers.mjs may only import from node:fs, node:os and node:path"
 fi
 forbid 'createRequire|getBuiltinModule|node:(vm|module|worker_threads|child_process)|process\.(binding|dlopen|execve)|\bWorker\b' 'module loaders, vm, workers and native code are forbidden'
 only_in 'process\.run' 'mod/link-delivery-adapter.js' 'host process ($.process.run)'

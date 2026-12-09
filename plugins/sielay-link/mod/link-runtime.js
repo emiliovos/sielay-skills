@@ -209,7 +209,7 @@ export async function startLink($, rt) {
     await patchStatus($, { loop: 'error', detail: `hub_url rechazado: ${rt.hubError}` })
     return
   }
-  const adapter = createDeliveryAdapter($, { helperPath: `${$.plugin.root}/bin/sielay-link-socket-write.mjs` })
+  const adapter = createDeliveryAdapter($, { helperPath: `${$.plugin.root}/scripts/sielay-link-socket-write.mjs` })
   rt.adapter = adapter
   const mode = await adapter.detect()
   await recordLaunchMode($, adapter) // before the first poll, so the hub sees the mode at once
