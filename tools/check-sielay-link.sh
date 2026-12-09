@@ -31,7 +31,7 @@ ALLOWED_ORIGINS='https://sielay.cloud https://sielay.vostec.mx'
 # --- Exact file allow-list; no symlinks. `.claude-plugin/types/` and the top-level
 # `tsconfig.json` are what the engine lays beside a mod it loads from a folder
 # (both git-ignored), so they are skipped.
-allowed=".gitignore .claude-plugin .claude-plugin/plugin.json .mcp.json hooks hooks/hooks.json bin
+allowed=".gitignore .claude-plugin .claude-plugin/plugin.json .claude-plugin/icon.png .mcp.json hooks hooks/hooks.json bin
 bin/sielay-link-socket-write.mjs bin/sielay-mcp-headers.mjs bin/sielay-mcp-headers.sh types types/index.d.ts README.md tests tests/sielay-link-mod.test.ts
 mod mod/sielay-link-mod.js mod/link-band.jsx mod/link-pane.jsx mod/link-commands.js mod/link-delivery-adapter.js
 mod/link-hub-client.js mod/link-inbound-framing.js mod/link-inbound-handler.js mod/link-launch-mode.js mod/link-mode-carry.js mod/link-mode-freshness.js
@@ -46,6 +46,13 @@ while IFS= read -r -d '' p; do
   grep -qxF "$rel" <<<"$(tr ' ' '\n' <<<"$allowed")" || err "$rel is not allowed in sielay-link"
 done < <(find "$root" -mindepth 1 -print0)
 
+# --- The listing icon is an image and nothing else: PNG magic bytes, at most 1 MB.
+icon="$root/.claude-plugin/icon.png"
+if [ -e "$icon" ]; then
+  [ "$(head -c 8 "$icon" | od -An -tx1 | tr -d ' \n')" = "89504e470d0a1a0a" ] || err ".claude-plugin/icon.png is not a PNG"
+  [ "$(wc -c < "$icon")" -le 1048576 ] || err ".claude-plugin/icon.png is larger than 1 MB"
+fi
+
 # --- Manifests: identity, userConfig shape, hub allow-list, exact hook wiring.
 if out=$(python3 - "$root" "$ALLOWED_ORIGINS" <<'PY'
 import json, re, sys
@@ -57,11 +64,16 @@ try:
     mj = json.load(open(f"{root}/.mcp.json", encoding="utf-8"))
 except Exception as e:
     print(f"invalid manifest JSON ({e})"); sys.exit()
-extra = set(pj) - {"name", "version", "description", "author", "homepage", "license", "keywords", "repository", "userConfig"}
+extra = set(pj) - {"name", "version", "description", "author", "homepage", "license", "keywords", "repository", "userConfig", "privacyPolicyUrl"}
 out += [f"plugin.json: key not allowed: {k}" for k in sorted(extra)]
 if pj.get("name") != "sielay-link": out.append('plugin.json: name must be "sielay-link"')
 if not re.fullmatch(r"\d+\.\d+\.\d+", str(pj.get("version", ""))): out.append("plugin.json: version must be x.y.z")
 if pj.get("license") != "MIT": out.append("plugin.json: license must be MIT")
+# The privacy policy link shown in the listing points only at the hub's own origins.
+if "privacyPolicyUrl" in pj:
+    pp = str(pj["privacyPolicyUrl"])
+    if not any(pp == o or pp.startswith(o + "/") for o in origins):
+        out.append("plugin.json: privacyPolicyUrl must be https on an allow-listed origin")
 uc = pj.get("userConfig") or {}
 if set(uc) != {"link_token", "hub_url", "machine_name"}:
     out.append("plugin.json: userConfig must be exactly link_token, hub_url, machine_name")

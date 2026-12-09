@@ -48,6 +48,11 @@ fresh; json_set 'pj["userConfig"]["link_token"]["sensitive"] = False';          
 fresh; json_set 'pj["userConfig"]["hub_url"]["default"] = "https://evil.example"';                 expect_fail "hub_url default off the allow-list"
 fresh; json_set 'pj["userConfig"]["extra"] = {"type": "string"}';                                   expect_fail "extra userConfig field"
 fresh; echo '{"modules": ["../mod/other.js"]}' > "$TMP/p/hooks/hooks.json";                         expect_fail "hooks.json rewired"
+fresh; json_set 'pj["privacyPolicyUrl"] = "https://evil.example/privacidad"';                    expect_fail "privacyPolicyUrl off the allow-list"
+fresh; json_set 'pj["privacyPolicyUrl"] = "http://sielay.cloud/privacidad"';                        expect_fail "privacyPolicyUrl over http"
+fresh; json_set 'pj["privacyPolicyUrl"] = "https://sielay.cloud.evil.example/privacidad"';          expect_fail "privacyPolicyUrl on a look-alike host"
+fresh; printf 'not a png' > "$TMP/p/.claude-plugin/icon.png";                                       expect_fail "icon.png that is not a PNG"
+fresh; head -c 1048577 /dev/zero >> "$TMP/p/.claude-plugin/icon.png";                               expect_fail "icon.png over 1 MB"
 
 # The MCP server: exactly sielay's, on the hub, with the plugin's helper; fetch only in that helper.
 mcp_set() { # python expression over `mj` (.mcp.json)
