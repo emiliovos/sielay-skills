@@ -30,10 +30,10 @@ fases:          # una por etapa o carril que corrió, en orden
     modelo: ""                # el que corrió de verdad, según medir-contexto.mjs
     contexto_max: 0           # tokens, el máximo de esa fase
     subagentes: []            # [{tipo, modelo, contexto_max}] de los que corrieron en la fase
-    cortes: 0                 # checkpoints por llegar a 150 K (líneas «limpio» del build en ~/.cache/si-build-auto/corte/bitacora.log, más los cortes sin tmux que avisaron «listo para clear»; un «limpiar-fallo» va en `mal`)
+    cortes: 0                 # checkpoints por llegar al umbral del corte (líneas «limpio» del build en ~/.cache/si-build-auto/corte/bitacora.log, más los cortes sin tmux que avisaron «listo para clear»; un «limpiar-fallo» va en `mal`)
 ```
 
-- **`fases` sale medido, no de memoria.** Con las horas de inicio y fin de cada tramo anotadas en `plan.md`, corre `node <carpeta de la skill>/../build-auto/scripts/medir-contexto.mjs --desde <inicio> --hasta <fin>` por fase (la carpeta es la de «Presupuesto de contexto» en `SKILL.md`; en cada sesión que coordinó, con `--sesion <id>` si hubo cortes; una terminal de carril reporta sus propias cifras al cerrar). Si un subagente corrió en otro modelo que el de la tabla «Modelo fijo por rol», o una fase pasó de 150 K sin cortar, va también en `mal` con su porqué.
+- **`fases` sale medido, no de memoria.** Con las horas de inicio y fin de cada tramo anotadas en `plan.md`, corre `node <carpeta de la skill>/../build-auto/scripts/medir-contexto.mjs --desde <inicio> --hasta <fin>` por fase (la carpeta es la de «Presupuesto de contexto» en `SKILL.md`; en cada sesión que coordinó, con `--sesion <id>` si hubo cortes; una terminal de carril reporta sus propias cifras al cerrar). Si un subagente corrió en otro modelo que el de la tabla «Modelo fijo por rol», o una fase pasó del umbral del corte sin cortar, va también en `mal` con su porqué.
 
 - **Redacción de cada lista:** un hecho por ítem, una línea (~100 caracteres, máximo 160), que empiece por lo que pasó o lo que se hizo, con PR o SHA cuando aplique. Sin adjetivos ni jerga ("robusto", "sinergia", "end-to-end"). Lo que no aplica va vacío; no se rellena.
 - Una propuesta es una regla concreta y accionable ("fijar el tope de tokens por carril desde el Frame"), no una queja.
