@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-const HELPER = fileURLToPath(new URL('../../plugins/sielay-link/bin/sielay-link-socket-write.mjs', import.meta.url))
+const HELPER = fileURLToPath(new URL('../../plugins/sielay-link/scripts/sielay-link-socket-write.mjs', import.meta.url))
 const FAKE_TOKEN = 'socket-token-for-tests'
 
 function runHelper(stdin, env) {

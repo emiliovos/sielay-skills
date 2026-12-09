@@ -11,7 +11,7 @@ metadata:
   deps: "git en el repo destino. Recomendado: AgentKit (skills /ak:*); sin él, cada etapa se hace con subagentes nativos. Opcional: /si:checkpoint para el cierre (--checkpoint) y red a context7.com (o su MCP) para consultar la doc de dependencias en las etapas 2 y 3."
   installs: []
   risk: none
-  version: "2.16.0"
+  version: "2.16.1"
 ---
 
 # Build-auto: backbone de proyecto autónomo
@@ -89,7 +89,7 @@ Un subagente que lee o explora devuelve un resumen de 1 a 2 K o escribe su salid
 
 ## Presupuesto de contexto
 Valen en los tres niveles (detalle y pasos del corte en `references/presupuesto-de-contexto.md`):
-- **Corte a 110 K automático, siempre con checkpoint.** Nunca un `/clear` sin checkpoint; nunca autocompactar a ciegas en el coordinador, ni usar la ventana de 1 M en builds autónomos.
+- **Corte de contexto automático, siempre con checkpoint** (la cifra la fija el gancho: `references/presupuesto-de-contexto.md`). Nunca un `/clear` sin checkpoint; nunca autocompactar a ciegas en el coordinador, ni usar la ventana de 1 M en builds autónomos.
 - **Lectura dirigida:** `grep -n` y lectura por rango; recorta las salidas de Bash. Una lectura amplia va a un subagente `Explore` que regresa un resumen.
 - **Pruebas remotas = ninguna local.** Si la compuerta corre en CI remoto, empuja y mira la corrida; ni los subagentes corren pruebas locales.
 

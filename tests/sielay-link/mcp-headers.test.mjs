@@ -1,4 +1,4 @@
-// The `sielay` MCP headersHelper (bin/sielay-mcp-headers.sh → .mjs, or sh +
+// The `sielay` MCP headersHelper (scripts/sielay-mcp-headers.sh → .mjs, or sh +
 // curl without Node): reads ~/.claude/sielay-link/token, trades it for an MCP
 // token at the hub and prints exactly {"Authorization":"Bearer <token>"}.
 // It writes nothing, fails closed without the file or on any answer that is
@@ -12,7 +12,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { startFakeHub } from './fake-hub-server.mjs'
 
-const SH = fileURLToPath(new URL('../../plugins/sielay-link/bin/sielay-mcp-headers.sh', import.meta.url))
+const SH = fileURLToPath(new URL('../../plugins/sielay-link/scripts/sielay-mcp-headers.sh', import.meta.url))
 const PRELOAD = fileURLToPath(new URL('./mcp-fetch-to-fake-hub.mjs', import.meta.url))
 const SLK = 'slk_' + 'A1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6Q7r8S9t0u1v'
 const MCP = 'c0ffee'.repeat(10) + 'beef'
@@ -187,5 +187,5 @@ test('without Node: no file → exit 2 before curl; a refusal or a non-token →
 
 test('.mcp.json points the sielay server at the hub with this helper, and nothing else', () => {
   const mcp = JSON.parse(readFileSync(join(dirname(SH), '..', '.mcp.json'), 'utf8'))
-  assert.deepEqual(mcp, { mcpServers: { sielay: { type: 'http', url: 'https://sielay.cloud/mcp', headersHelper: 'sh "${CLAUDE_PLUGIN_ROOT}/bin/sielay-mcp-headers.sh"' } } })
+  assert.deepEqual(mcp, { mcpServers: { sielay: { type: 'http', url: 'https://sielay.cloud/mcp', headersHelper: 'sh "${CLAUDE_PLUGIN_ROOT}/scripts/sielay-mcp-headers.sh"' } } })
 })

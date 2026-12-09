@@ -4,7 +4,7 @@
 // and `$.prompt.submit` are used), so tests pass a fake `$`.
 //
 // Modes:
-// - `socket` (default): runs bin/sielay-link-socket-write.mjs with Node; the
+// - `socket` (default): runs scripts/sielay-link-socket-write.mjs with Node; the
 //   child inherits CLAUDE_CODE_MESSAGING_SOCKET/_TOKEN and writes auth + user
 //   lines. The socket gives no receipt: success means "written".
 // - `prompt` (no Node, or no socket in this session): `$.prompt.submit({text})`
