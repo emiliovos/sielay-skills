@@ -4,6 +4,7 @@
 import { BUILD_TOOL_SPEC } from './link-build-tool.js'
 import { WATCH_TOOL_SPEC } from './link-watch-tool.js'
 import { READ_TOOL_SPEC } from './link-read-tool.js'
+import { CLOSE_TOOL_SPEC } from './link-close-tool.js'
 
 /** The hub's cap for `to` as a list (one conversation per address). */
 export const MAX_RECIPIENTS = 10
@@ -80,10 +81,11 @@ export const LINK_TOOL_SPECS = Object.freeze([
   READ_TOOL_SPEC,
   BUILD_TOOL_SPEC,
   WATCH_TOOL_SPEC,
+  CLOSE_TOOL_SPEC,
 ])
 
-/** What SIELAY_LINK_MINIMAL=1 leaves out: the build report and the CI watch, about 3/4 of the schemas' size. */
-export const MINIMAL_LEFT_OUT = Object.freeze(['link_build_stage', 'link_watch'])
+/** What SIELAY_LINK_MINIMAL=1 leaves out: the build report, the CI watch and the close, about 3/4 of the schemas' size. */
+export const MINIMAL_LEFT_OUT = Object.freeze(['link_build_stage', 'link_watch', 'link_close'])
 
 /**
  * The tools a session registers: all of them, or in minimal mode only the

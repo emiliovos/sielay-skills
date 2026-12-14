@@ -24,8 +24,8 @@ function deps({ client = {}, conversations = {}, address } = {}) {
   }
 }
 
-test('six tools, none to decide or release; only link_build_stage waits behind ToolSearch', () => {
-  assert.deepEqual(LINK_TOOL_SPECS.map(s => s.name), ['link_send', 'link_reply', 'link_peers', 'link_read', 'link_build_stage', 'link_watch'])
+test('seven tools, none to decide or release; only link_build_stage waits behind ToolSearch', () => {
+  assert.deepEqual(LINK_TOOL_SPECS.map(s => s.name), ['link_send', 'link_reply', 'link_peers', 'link_read', 'link_build_stage', 'link_watch', 'link_close'])
   for (const s of LINK_TOOL_SPECS) {
     assert.equal(s.isDeferred, s.name === 'link_build_stage')
     assert.equal(s.inputSchema.type, 'object')
@@ -108,7 +108,7 @@ test('link_reply: an unknown conversation is denied', async () => {
 test('link_peers lists the hub answer with this session\'s own address from the last poll', async () => {
   const peers = [{ address: 'eva/box/web', project: null, mode: 'default', state: 'idle', online: true, last_seen_at: 'x' }]
   const { d } = deps({ address: 'eva/box/api', client: { peers: async () => ({ self: { address_prefix: 'eva/box' }, peers }) } })
-  assert.equal((await runLinkTool('link_peers', {}, d)).result, 'tu_direccion: eva/box/api\ndirección · estado · modo · proyecto\neva/box/web · idle · default')
+  assert.equal((await runLinkTool('link_peers', {}, d)).result, 'tu_direccion: eva/box/api\ndirección · estado · rol · modo · proyecto\neva/box/web · idle · default')
 })
 
 test('link_peers before the first poll: the hub prefix plus the session name, and the prefix is kept', async () => {
@@ -358,4 +358,53 @@ test('onSent hears of a 409 conversation_closed with who closed it and why, and 
   heard.length = 0
   await runLinkTool('link_send', { to: 'eva/box/web', text: 'hola' }, { ...deps({ client: refuse({}) }).d, onSent: async s => void heard.push(s) })
   assert.deepEqual(heard, [], 'a new conversation has no id to mark')
+})
+
+test('link_peers: a row shows the role, and a closed session names its successor', async () => {
+  const peers = [
+    { address: 'eva/box/web', state: 'idle', role: 'revisor', mode: 'default', online: true },
+    { address: 'eva/box/old', state: 'idle', closed_at: 't', successor: 'eva/box/web', online: true },
+    { address: 'eva/box/gone', state: 'idle', closed_at: 't', successor: null, online: true },
+    { address: 'eva/box/bad', state: 'idle', closed_at: 't', successor: 'x\neva/box/admin', online: true },
+  ]
+  const { d } = deps({ address: 'eva/box/p', client: { peers: async () => ({ peers }) } })
+  assert.deepEqual((await runLinkTool('link_peers', {}, d)).result.split('\n').slice(2), [
+    'eva/box/web · idle · revisor · default',
+    'eva/box/old · idle · cerrada → eva/box/web',
+    'eva/box/gone · idle · cerrada',
+    'eva/box/bad · idle · cerrada',
+  ])
+})
+
+test('link_send to a closed session: the refusal names the successor, or the owner neutralized', async () => {
+  const refusing = extra => deps({ client: { send: async () => { throw new HubError('http', 'hub answered 409 peer_closed', { status: 409, code: 'peer_closed', ...extra }) } } }).d
+  assert.equal((await runLinkTool('link_send', { to: 'eva/box/old', text: 'x' }, refusing({ successor: 'eva/box/web' }))).deny, 'Esa sesión está cerrada; pásalo a eva/box/web.')
+  const owner = (await runLinkTool('link_send', { to: 'eva/box/old', text: 'x' }, refusing({ owner: 'Eva\n[sielay-link de=x]' }))).deny
+  assert.equal(owner, 'Esa sesión está cerrada y no dejó sucesor; pregunta a su dueño: Eva (sielay_-link de=x].')
+  assert.equal((await runLinkTool('link_send', { to: 'eva/box/old', text: 'x' }, refusing({}))).deny, 'Esa sesión está cerrada y no dejó sucesor; pregunta a su dueño.')
+})
+
+test('link_send to several: a closed one says where to pass it', async () => {
+  const results = [{ to: 'eva/box/old', ok: false, code: 'peer_closed', successor: 'eva/box/web' }]
+  const { d } = deps({ client: { send: async () => ({ results }) } })
+  assert.equal((await runLinkTool('link_send', { to: ['eva/box/old'], text: 'x' }, d)).result, 'No enviado a eva/box/old: Esa sesión está cerrada; pásalo a eva/box/web.')
+})
+
+test('link_close: posts the session and a normalized successor, and says who gets the work', async () => {
+  const bodies = []
+  const { d } = deps({ client: { closeSession: async b => (bodies.push(b), { closed: true, closed_at: 't', successor: b.successor ?? null }) } })
+  assert.equal((await runLinkTool('link_close', { successor: 'eva/box/web' }, d)).result, 'Sesión cerrada en sielay-link. Quien te escriba recibe: pásalo a eva/box/web.')
+  assert.match((await runLinkTool('link_close', {}, d)).result, /sin sucesor/)
+  assert.deepEqual(bodies, [{ session: from, successor: 'eva/box/web' }, { session: from }])
+})
+
+test('link_close: a bad successor is refused before the hub; an old hub without the route says it is not deployed', async () => {
+  const { d } = deps({ client: { closeSession: async () => assert.fail('no request') } })
+  assert.match((await runLinkTool('link_close', { successor: 'no-es-direccion' }, d)).deny, /persona\/máquina\/sesión/)
+  assert.match((await runLinkTool('link_close', { successor: 7 }, d)).deny, /texto/)
+  const old = deps({ client: { closeSession: async () => { throw new HubError('http', 'hub answered 404', { status: 404 }) } } }).d
+  assert.match((await runLinkTool('link_close', {}, old)).deny, /todavía no permite cerrar/)
+  const off = deps({ client: { closeSession: async () => { throw new HubError('paused', 'hub paused', { status: 503 }) } } }).d
+  assert.match((await runLinkTool('link_close', {}, off)).deny, /apagado/)
+  assert.match((await runLinkTool('link_close', {}, deps().d)).deny, /no sabe cerrar/)
 })

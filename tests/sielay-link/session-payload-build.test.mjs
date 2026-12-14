@@ -3,7 +3,7 @@
 // and the identity comes from the project root, not the live cwd.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { buildSessionPayload, sessionDir } from '../../plugins/sielay-link/mod/link-session-payload.js'
+import { buildSessionPayload, sessionDir, sessionTag } from '../../plugins/sielay-link/mod/link-session-payload.js'
 import { cwdHash } from '../../plugins/sielay-link/mod/link-session-name-resolution.js'
 
 function engine({ buildThrows, root }) {
@@ -186,4 +186,32 @@ test('without procfs the payload asks the adapter (ps): a restart reuses the id 
   next.w.now = twin.w.now + 5_000
   running.add('200')
   assert.equal((await buildSessionPayload(next.$, next.rt)).session.instance_id, before)
+})
+
+test('sessionTag: the env var wins over the file, whitespace folds, 80 characters at most, empty is left out', () => {
+  assert.equal(sessionTag(' revisor  de PRs ', 'otro'), 'revisor de PRs')
+  assert.equal(sessionTag('   ', 'del archivo'), 'del archivo')
+  assert.equal(sessionTag(undefined, 7), undefined)
+  assert.equal(sessionTag('x'.repeat(100), undefined), 'x'.repeat(80))
+})
+
+test('role and owner reach the poll payload from the project file, and SIELAY_LINK_ROLE overrides the file', async () => {
+  const withFile = (env = {}) => {
+    const h = engine({})
+    h.$.env.get = async k => env[k]
+    h.$.fs = { exists: async p => p === '/srv/p/.claude/sielay-link.json', read: async () => JSON.stringify({ role: 'pruebas', owner: 'Eva' }) }
+    return h
+  }
+  const f = withFile()
+  const fromFile = (await buildSessionPayload(f.$, f.rt, {})).session
+  assert.equal(fromFile.role, 'pruebas')
+  assert.equal(fromFile.owner, 'Eva')
+  const h = withFile({ SIELAY_LINK_ROLE: 'deploy' })
+  const fromEnv = (await buildSessionPayload(h.$, h.rt, {})).session
+  assert.equal(fromEnv.role, 'deploy')
+  assert.equal(fromEnv.owner, 'Eva')
+  const bare = engine({})
+  const none = (await buildSessionPayload(bare.$, bare.rt, {})).session
+  assert.equal('role' in none, false)
+  assert.equal('owner' in none, false)
 })
