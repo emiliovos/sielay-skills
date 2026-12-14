@@ -11,7 +11,7 @@ metadata:
   deps: "git en el repo destino. Recomendado: AgentKit (skills /ak:*); sin él, cada etapa se hace con subagentes nativos. Opcional: /si:checkpoint para el cierre (--checkpoint) y red a context7.com (o su MCP) para consultar la doc de dependencias en las etapas 2 y 3."
   installs: []
   risk: none
-  version: "2.16.1"
+  version: "2.20.0"
 ---
 
 # Build-auto: backbone de proyecto autónomo
@@ -28,7 +28,7 @@ Efecto completo de cada uno en `references/argumentos.md`.
 |---|---|
 | `"<objetivo>"` | Qué quiere el usuario y cómo se ve terminado. Si falta, es la primera pregunta del Frame. |
 | `--alcance merge\|produccion` | Hasta dónde llega la autonomía: `merge` deja el cambio en la rama principal por la compuerta y **no se publica**; `produccion` además publica. Sin el flag se pregunta; `produccion` nunca se asume. |
-| `--chico` | Fuerza el nivel chico. |
+| `--chico` | Fija el nivel chico; con riesgo alto se ignora y queda medio. |
 | `--una` | Se acepta y no tiene efecto: chico ya lleva una sola aprobación. El Frame lo dice. |
 | `--fix` | Flujo de arreglo (`references/fix.md`), con una sola aprobación: el diagnóstico. Ignora `--terminales`. |
 | `--pausas` | Aprobaciones por separado: Frame, Evidencia y Plan (en chico, Frame y plan). |
@@ -40,8 +40,8 @@ Efecto completo de cada uno en `references/argumentos.md`.
 ## Niveles de tamaño
 Clasifica al recibir el objetivo, **antes de armar la ficha**, con lo que ya tienes: el objetivo y una búsqueda dirigida (`grep -n`) de los archivos que el cambio toca.
 - **Chico:** ≤3 archivos. **Medio:** de 4 a 15. **Grande:** más de 15.
-- **Riesgo alto** sube un nivel (chico a medio, medio a grande): migración, auth y permisos, datos de producción, un cambio a la compuerta o `--alcance produccion`.
-- `--chico` fija chico. Un arreglo de algo que ya existe (un bug, una alerta, una prueba en rojo, «arregla X») va por `--fix`: el Frame lo propone en una línea y la persona lo cambia. Con `--chico` o `--fix` ya dados, no se discute.
+- **Riesgo alto** sube un nivel (chico a medio, medio a grande): migración, auth y permisos, datos de producción, un cambio a la compuerta o `--alcance produccion`. **Con riesgo alto el nivel mínimo es medio**: ni `--chico` ni la respuesta `nivel chico` lo bajan.
+- `--chico` fija chico solo sin riesgo alto; con riesgo alto se ignora y el Frame lo dice en una línea («`--chico` ignorado por riesgo alto: <causa>»). Un arreglo de algo que ya existe (un bug, una alerta, una prueba en rojo, «arregla X») va por `--fix`: el Frame lo propone en una línea y la persona lo cambia. Con `--chico` o `--fix` ya dados, no se discute.
 
 | | Chico | Medio | Grande |
 |---|---|---|---|
@@ -55,7 +55,7 @@ Clasifica al recibir el objetivo, **antes de armar la ficha**, con lo que ya tie
 
 La pasada normal de CI corre en los tres niveles. La re-revisión mira `git diff <sha revisado>..HEAD`, y tras un rebase `git range-diff`.
 
-**Nivel visible y modificable.** La tarjeta del Frame lleva una línea «Nivel: <chico|medio|grande>» con su motivo (los archivos contados y si hay riesgo alto) y cómo cambiarlo: la persona responde `nivel chico`, `nivel medio` o `nivel grande`. Si el riesgo alto subió el nivel, la tarjeta lo dice; si `--chico` lo fuerza pese a un riesgo alto, el Frame lo avisa y la tarjeta lo deja escrito («chico forzado con riesgo alto: <causa>»). Si la persona lo cambia, su decisión queda escrita en la tarjeta («nivel fijado por la persona: <nivel>») y se reporta en `flags` como `nivel:<nivel>`.
+**Nivel visible y modificable.** La tarjeta del Frame lleva una línea «Nivel: <chico|medio|grande>» con su motivo (los archivos contados y si hay riesgo alto) y cómo cambiarlo: la persona responde `nivel chico`, `nivel medio` o `nivel grande`. Si el riesgo alto subió el nivel, la tarjeta lo dice; si `--chico` o la persona piden chico con riesgo alto, la tarjeta lo deja escrito («chico pedido con riesgo alto: queda medio por <causa>») y se reporta en `flags` como `chico-rechazado-riesgo-alto:<causa>`. Si la persona lo cambia a medio o grande, su decisión queda escrita en la tarjeta («nivel fijado por la persona: <nivel>») y se reporta en `flags` como `nivel:<nivel>`.
 
 **Carga la referencia del nivel antes de seguir**: `references/nivel-chico.md`, `references/nivel-medio.md` o `references/nivel-grande.md` (con `--fix`, `references/fix.md`). Si el nivel cambia a media corrida porque el cambio crece o aparece un riesgo alto, carga la del nuevo nivel, dilo en una línea y pide el sí de lo que la tarjeta no cubría. Al cambiar de nivel se reporta el `flow` nuevo y `flags` completos (el hub reemplaza la lista entera), conservando los demás.
 
@@ -71,6 +71,7 @@ Lo que no está en este archivo está en `references/`:
   - `compuerta-de-pruebas.md`: los tres niveles de la compuerta, las variantes `rama+PR` y `main directo`, y los huecos conocidos.
   - `disciplina-de-pruebas.md`: qué es una prueba que sirve, cuánto puede costar y el reporte final.
   - `receta-de-deploy.md`: solo con `--alcance produccion`.
+  - `merge-risk.md`: etapa 7, antes de abrir el PR; califica el riesgo de merge, solo informa.
   - `cierre-y-retro.md`: etapa 8.
   - `puntos-ciegos-y-context7.md`: el pase de las etapas 2 y 3; vuelve a ella si un carril necesita consultar la doc de una dependencia.
   - `terminales.md`: solo con `--terminales`.
@@ -89,7 +90,7 @@ Un subagente que lee o explora devuelve un resumen de 1 a 2 K o escribe su salid
 
 ## Presupuesto de contexto
 Valen en los tres niveles (detalle y pasos del corte en `references/presupuesto-de-contexto.md`):
-- **Corte de contexto automático, siempre con checkpoint** (la cifra la fija el gancho: `references/presupuesto-de-contexto.md`). Nunca un `/clear` sin checkpoint; nunca autocompactar a ciegas en el coordinador, ni usar la ventana de 1 M en builds autónomos.
+- **Corte a 110 K automático, siempre con checkpoint.** Nunca un `/clear` sin checkpoint; nunca autocompactar a ciegas en el coordinador, ni usar la ventana de 1 M en builds autónomos.
 - **Lectura dirigida:** `grep -n` y lectura por rango; recorta las salidas de Bash. Una lectura amplia va a un subagente `Explore` que regresa un resumen.
 - **Pruebas remotas = ninguna local.** Si la compuerta corre en CI remoto, empuja y mira la corrida; ni los subagentes corren pruebas locales.
 

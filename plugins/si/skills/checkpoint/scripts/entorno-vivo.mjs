@@ -120,7 +120,7 @@ export async function correr(argv, deps = {}) {
   if (tabla === null) r.nota = 'sin inventario de procesos en esta plataforma';
   let codigo = 0;
   if (handoff) {
-    r.verificacion = verificar({ filas: handoff.filas, desde, tabla, procesos: lista, claudePid });
+    r.verificacion = verificar({ filas: handoff.filas, desde, tabla, procesos: lista, claudePid, aprobaciones: handoff.aprobaciones });
     if (hayHallazgos(r.verificacion)) codigo = 2;
   }
   return { codigo, out: o.json ? JSON.stringify(r, null, 2) : renderMarkdown(r) };

@@ -11,7 +11,7 @@ metadata:
   deps: "git en el repo destino. Recomendado: AgentKit (skills /ak:*); sin él, cada etapa se hace con subagentes nativos. El corte de contexto usa los scripts de build-auto, en el mismo plugin si; sin ellos, el corte es manual. Opcional: /si:checkpoint para el cierre (--checkpoint) y red a context7.com (o su MCP) para consultar la doc de dependencias en las etapas 2 y 3."
   installs: []
   risk: none
-  version: "1.0.1"
+  version: "1.1.1"
 ---
 
 # Build-rapido: build-auto sin pruebas
@@ -28,6 +28,8 @@ Sustituye a las pruebas en la etapa 5 y es lo único que se exige para dar un ca
 2. **Arrancar la app** con puerto propio y datos temporales, nunca en el checkout de producción.
 3. **Una captura por pantalla tocada**, con datos a la vista (una captura vacía no es evidencia). Sin UI, la salida real de lo que se tocó. Sin navegador, se pide a la persona o se marca no verificada.
 4. **UI de móvil:** después del deploy, se le pide a la persona probarla en el dispositivo. Sin deploy, queda en lo que falta por probar del reporte final.
+
+**Nunca afirmes una verificación que no ocurrió.** Solo cuenta lo que se ejecutó en esta corrida y dejó evidencia (la salida del comando, la captura, la corrida con su liga); lo que no se pudo ejecutar va en «No verificado» del PR y del reporte final, con el porqué, y nunca se redacta como hecho. Las capturas salen de datos temporales o sembrados, nunca con datos reales de producción ni de personas.
 
 No escribas pruebas nuevas, salvo que la persona las pida. Las que el repo ya tiene no se borran ni se debilitan.
 
@@ -171,7 +173,7 @@ El costo de un build crece con el tamaño del contexto por el número de turnos.
 | 4 | Implementar | `/ak:cook <plan> --parallel --auto` (el encargo dice que no escriba pruebas nuevas) | subagentes `fullstack-developer`, uno por carril | Autónomo |
 | 5 | Verificar | «Verificación de uso» por carril y **una vez** sobre `build/<slug>`; con UI, además la pasada «captura contra referencia, por pantalla» (`references/ejecucion-autonoma.md`) | igual, con evidencia real | Autónomo |
 | 6 | Revisar | evaluador: `/ak:code-review` por carril con contexto fresco, con el esfuerzo de su riesgo (`medium`; `high` en auth, seguridad, migraciones o datos de producción), y una revisión de integración del PR final | subagente `code-reviewer`, igual | Autónomo; Critical/High se arreglan antes de entregar |
-| 7 | Entregar | el **comando de entrega del plan**; en `rama+PR`, `/ak:ship` sin `--merge` solo sirve para abrir el PR | el comando de entrega del plan | Autónomo hasta el alcance |
+| 7 | Entregar | antes de abrir el PR, el riesgo de merge (`${CLAUDE_SKILL_DIR}/../build-auto/references/merge-risk.md`, solo informa: veredicto en el cuerpo y etiqueta `riesgo:*`; el cuerpo sigue la plantilla de PR del repo si existe); luego el **comando de entrega del plan**; en `rama+PR`, `/ak:ship` sin `--merge` solo sirve para abrir el PR | igual | Autónomo hasta el alcance |
 | 8 | Cierre | retro y marcador (sección «Etapa 8: Cierre») | igual | Autónomo |
 
 - **Con `--chico --una` hay una sola aprobación**, en la etapa 1: la tarjeta (captura de antes y después, alcance, destino y si habrá deploy) cubre el Frame y el plan rápido juntos, dice las claves propuestas y lo que quede en peldaño 5, y se reporta con un solo `gate`. Cubre el merge; cubre el deploy solo con `--alcance produccion` y con un comando ligero declarado por el repo. Sin esas dos condiciones, el deploy pide su aprobación como siempre. Una autoridad que la tarjeta no nombra no queda concedida.
@@ -194,7 +196,7 @@ Para arreglar algo que ya existe. Reglas del Frame, la ficha y la precedencia ig
 | 4 | Arreglo | `/ak:fix`, sin prueba de regresión obligatoria | `fullstack-developer` | Autónomo |
 | 5 | Verificar | reproducir el síntoma después del arreglo y la «Verificación de uso» | igual | Autónomo |
 | 6 | Revisar | revisor fresco, con `effort: medium` (`high` si toca auth, seguridad, migraciones o datos de producción), que compara contra la `clave` de la tarjeta | `code-reviewer` | Autónomo; Critical/High se arreglan antes de entregar |
-| 7 | Entregar | el comando de entrega de la ficha | igual | Autónomo hasta el alcance |
+| 7 | Entregar | riesgo de merge como en el flujo normal; luego el comando de entrega de la ficha | igual | Autónomo hasta el alcance |
 - **Causa probada antes de tocar código.** Lista de hipótesis (config, payload, estado de los datos, entorno) con una verificación por cada una; se corren y la causa queda confirmada con su evidencia. Si no queda probada, **para y reporta** lo descartado y lo que falta.
 - **Diagnóstico = la aprobación.** Se presenta en una tarjeta: síntoma y cómo reproducirlo, causa probada con su evidencia (archivo:línea), arreglo propuesto con los archivos que toca, cómo se reproducirá antes y después (a mano o con captura) y qué se espera ver (su clave, escrita antes del arreglo) o, si nadie puede darlo, peldaño 5, el riesgo, el alcance de entrega y el estimado. Es el gate de la etapa 2 y lo único que se aprueba; aprueba también la autoridad de la tarjeta, nunca más de lo que dice.
 - **Reproducir antes y después**, a mano o con captura: el síntoma se ve antes del arreglo y ya no se ve después, y se anota. Sin eso el criterio no pasa.

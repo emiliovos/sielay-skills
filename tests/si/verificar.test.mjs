@@ -30,7 +30,7 @@ test('parseHandoff lee solo el bloque ENTORNO VIVO, con hora y marca de vigía',
 });
 
 test('parseHandoff sin bloque no inventa filas', async () => {
-  assert.deepEqual(parseHandoff('# nada'), { desde: null, filas: [], bloque: false });
+  assert.deepEqual(parseHandoff('# nada'), { desde: null, filas: [], bloque: false, aprobaciones: { citadas: [], sinId: [] } });
 });
 
 test('verificar: muertos, pid reciclado, huérfanos anteriores a desde y duplicados', async () => {

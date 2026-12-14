@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Rutas y escritura de la skill mejora-continua. Subcomandos:
 //   ruta     [--dia AAMMDD] [--descriptor <CLAUDE.md>] [--ahora <ISO>]   imprime JSON {dia, bitacora, reporte}
-//   arreglo  [--dia AAMMDD] [...] < datos.json   JSON por stdin: {clave, que, donde, porque, como, evidencia?, tipo?}
+//   arreglo  [--dia AAMMDD] [...] < datos.json   JSON por stdin: {clave, que, donde, porque, como, evidencia?, tipo?, modo?}
 //   doc-drift [--dia AAMMDD] [...] < datos.json   JSON por stdin: {clave, que, donde, porque, evidencia}
 //   reporte  --build <id> [--dia AAMMDD] [...] < cuerpo.md   (agrega el bloque, sin borrar lo anterior)
 // Solo escribe en la bitácora y en el archivo de reporte que declara el CLAUDE.md del repo, dentro del home.
@@ -12,6 +12,11 @@ import { fileURLToPath } from 'node:url';
 
 const TERMINAL = 'mejora-continua';
 const MAX = { que: 160, donde: 160, porque: 300, como: 300, evidencia: 300 };
+// Juego cerrado de modos de falla de la bitácora; la skill se publica sola, así que lo copia (una prueba lo compara con el del repo).
+export const MODOS = Object.freeze(['contexto-memoria', 'instruccion-ignorada', 'tool-o-entorno', 'intencion-mal-leida', 'costo', 'prueba-falsa', 'coordinacion', 'sin-clasificar']);
+// Modo de los tipos que esta skill escribe; los que cierra de otros tipos deben llevar su `modo` en el JSON o quedan sin-clasificar (una prueba lo compara con el mapa del repo).
+export const MODO_DE_TIPO = Object.freeze({ bug_escapado: 'prueba-falsa', doc_drift: 'contexto-memoria' });
+const modoDe = (m, tipo) => (MODOS.includes(m) ? m : Object.hasOwn(MODO_DE_TIPO, tipo) ? MODO_DE_TIPO[tipo] : 'sin-clasificar');
 
 function seccion(texto) {
   const l = String(texto ?? '').split('\n');
@@ -125,7 +130,7 @@ export function lineaArreglo(a, ahoraMs) {
   const tipo = a.tipo === undefined ? 'otro' : String(a.tipo);
   if (!/^[\w-]{1,40}$/.test(tipo)) throw new Error('tipo inválido');
   const o = {
-    ts: new Date(ahoraMs).toISOString(), fuente: TERMINAL, tipo,
+    ts: new Date(ahoraMs).toISOString(), fuente: TERMINAL, tipo, modo: modoDe(a.modo, tipo),
     clave: `${a.clave.replace(/:arreglo$/, '')}:arreglo`,
     que: limpiar(a.que, MAX.que), donde: limpiar(a.donde, MAX.donde), porque: limpiar(a.porque, MAX.porque),
     causa: 'probada', arreglado: true, como: limpiar(a.como, MAX.como) || null, evidencia: limpiar(a.evidencia, MAX.evidencia) || null,
@@ -139,7 +144,7 @@ export function lineaDocDrift(a, ahoraMs) {
   const clave = `doc_drift:${base}`;
   if (!base || base.endsWith(':arreglo') || !CLAVE.test(clave)) throw new Error('clave inválida: usa [A-Za-z0-9_.:@/-], hasta 200, sin :arreglo');
   const o = {
-    ts: new Date(ahoraMs).toISOString(), fuente: TERMINAL, tipo: 'doc_drift', clave,
+    ts: new Date(ahoraMs).toISOString(), fuente: TERMINAL, tipo: 'doc_drift', modo: MODO_DE_TIPO.doc_drift, clave,
     que: limpiar(a.que, MAX.que), donde: limpiar(a.donde, MAX.donde), porque: limpiar(a.porque, MAX.porque),
     causa: 'probada', arreglado: false, como: null, evidencia: limpiar(a.evidencia, MAX.evidencia) || null,
   };

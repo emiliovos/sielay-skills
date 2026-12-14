@@ -75,6 +75,24 @@ Lo escribe `scripts/reporte.mjs`, que redacta secretos y solo agrega, nunca borr
 - **`fuera de <host>: link <dirección>`:** una sesión que corre en otro host no escribe nada. Manda el bloque a esa dirección por mensajería entre sesiones.
 - **`Reporte: no`:** apaga el reporte.
 
+### Wiki del repo (opcional)
+
+Si tu repo lleva una wiki (método Karpathy: páginas con índice y ligas entre sí), cuatro líneas opcionales hacen que el Paso 2 la mantenga y la revise:
+
+```
+- Wiki: docs/wiki
+- Bitácora: git
+- Skills: .claude/skills
+- Docs al terminar: obligatorio
+```
+
+- **`Wiki: <ruta>`:** la wiki, dentro del repo. El Paso 2 la actualiza y la revisa con `scripts/wiki-lint.mjs`, que solo avisa: claves que faltan, páginas fuera de `index.md`, ligas rotas y renglones largos de los índices.
+- **`Bitácora: git | log.md`:** con `log.md` (el valor por defecto) cada cambio deja una entrada en `<wiki>/log.md`. Con `git` la historia sale de git y no se exige `log.md`: úsalo si el repo ya lleva bitácora en `docs/journals/` o entra a `main` por una merge queue, donde un `log.md` compartido choca.
+- **`Skills: <ruta>`:** las skills del repo, que se actualizan cuando la sesión cambió cómo se hace algo.
+- **`Docs al terminar: obligatorio`:** si la sesión editó código, crons o planes, no cierra sin decir qué actualizó en la wiki o la skill, o por qué no hacía falta.
+
+Sin estas líneas, el Paso 2 no revisa wiki ni skills.
+
 Cada valor que pongas reemplaza al de por defecto, nunca se suma: con `Estado` en una ruta no se crean bitácoras ni `codebase-summary.md`, y el handoff va dentro de ese archivo salvo que pongas `Handoff: <ruta>`. Con `Handoff: estado` o `pantalla` no se crea `HANDOFF.md`. La skill nunca escribe rutas de solo lectura ni corre scripts de publicación o deploy.
 
 Solo hay dos caminos: la sección exacta o los valores por defecto. Sin la sección, la skill no deduce nada del texto libre del `CLAUDE.md`: usa los valores por defecto y lo dice al empezar. Si la prosa sugiere otro cierre, pregunta antes de escribir nada.
