@@ -9,7 +9,7 @@ Más de 15 archivos, o un medio con riesgo alto. Es el flujo completo de siempre
 - **Agentes que escriben:** carriles por cohesión, con la concurrencia de `presupuesto-de-contexto.md`; con `--terminales`, también otras sesiones (`terminales.md`).
 - **Verificación:** compila, arranca y captura (sin UI: la salida del comando), las pruebas afectadas y el e2e real sobre `build/<slug>`, una vez.
 - **Revisión:** completa por carril y del PR final; las siguientes, solo el delta (regla de re-revisión en `ejecucion-autonoma.md`).
-- **Evaluador calibrado (etapa 6):** si la ficha declara un juego de calibración, el evaluador juzga 3 casos sin ver su veredicto antes de revisar el build; regla completa en `ejecucion-autonoma.md`, viñeta del evaluador.
+- **Evaluador calibrado (etapa 6):** si la ficha declara un juego de calibración, el evaluador juzga 3 casos barajados sin ver su veredicto antes de revisar el build; regla completa en `ejecucion-autonoma.md`, viñeta del evaluador.
 - **Bandera `--revision-ciega`:** pruebas a ciegas en la etapa 5 y revisión de cumplimiento y luego de calidad en la 6 (abajo y en `ejecucion-autonoma.md`).
 - **Retros previas:** un resumen agregado hecho por un subagente (`ficha-del-proyecto.md`).
 - **Presupuesto de contexto ampliado:** cada carril declara su tope de tokens en el plan y mide su contexto al cerrar (`presupuesto-de-contexto.md`); con 3 o más carriles se justifica en `plan.md`.

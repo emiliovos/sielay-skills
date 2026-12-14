@@ -1,6 +1,6 @@
 # Nivel chico
 
-Hasta 3 archivos y sin riesgo alto, o un build que la persona fuerza con `--chico`. Es el camino barato: una sola aprobación, un agente que escribe y una verificación corta. Un build completo chico costó 62,5 M de mediana contra 16,7 M de uno chico, así que no se le agrega proceso que el tamaño no pide.
+Hasta 3 archivos y sin riesgo alto, o un build sin riesgo alto que la persona fija con `--chico`. Con riesgo alto nunca es chico: queda en medio aunque se pida (regla en `SKILL.md`). Es el camino barato: una sola aprobación, un agente que escribe y una verificación corta. Un build completo chico costó 62,5 M de mediana contra 16,7 M de uno chico, así que no se le agrega proceso que el tamaño no pide.
 
 Lee antes: `contrato-y-estimado.md`, `etapas.md` (solo la ruta de cada etapa y las reglas de aprobación), `presupuesto-de-contexto.md` (el corte, la lectura dirigida y los modelos; aquí no hay carriles ni terminales), `ejecucion-autonoma.md` (antes de la etapa 4) y `reporte-sielay.md`. Al entregar: `compuerta-de-pruebas.md`, `disciplina-de-pruebas.md` y `cierre-y-retro.md`; con `--alcance produccion`, `receta-de-deploy.md`.
 
@@ -19,7 +19,7 @@ La ficha se descubre, no se pregunta, pero aquí solo con lo que este nivel usa.
 
 ## Tarjeta única
 Una sola tarjeta sobre la captura de antes y después del cambio (qué hay hoy y qué quedará). Nombra:
-- el **nivel** y su motivo, y cómo cambiarlo (regla en `SKILL.md`); con `--chico` y riesgo alto, el aviso de que se fuerza chico pese al riesgo;
+- el **nivel** y su motivo, y cómo cambiarlo (regla en `SKILL.md`); si se pidió chico con riesgo alto, el aviso de que queda en medio y la causa (en ese caso esta referencia no aplica: carga `nivel-medio.md`);
 - el alcance, el destino y si habrá deploy;
 - el Goal, los criterios con la clave propuesta de cada uno y lo que quede en peldaño 5 (`contrato-y-estimado.md`);
 - el estimado calibrado con `builds_calibration`, y la disponibilidad de la persona.
