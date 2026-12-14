@@ -113,10 +113,27 @@ async function readProjectFile($, cwd) {
     return {
       name: typeof raw?.name === 'string' ? raw.name : undefined,
       project: typeof raw?.project === 'string' ? raw.project.slice(0, 80) : undefined,
+      role: typeof raw?.role === 'string' ? raw.role : undefined,
+      owner: typeof raw?.owner === 'string' ? raw.owner : undefined,
     }
   } catch {
     return {}
   }
+}
+
+/**
+ * What the session is for, or who answers for it: the env var of this terminal wins over the project
+ * file; trimmed, at most 80 characters (the hub's limit), and left out when empty.
+ * @param {unknown} env
+ * @param {unknown} file
+ * @returns {string | undefined}
+ */
+export function sessionTag(env, file) {
+  for (const v of [env, file]) {
+    const t = typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, 80).trim() : ''
+    if (t) return t
+  }
+  return undefined
 }
 
 const ADOPT_SETTLE_MS = 50
@@ -239,14 +256,18 @@ export async function buildSessionPayload($, rt, { withBuild = false } = {}) {
   if (rt.adapter && now - rt.tmux.at > TMUX_TTL_MS) {
     rt.tmux = { name: await rt.adapter.tmuxSessionName(tmuxEnv), at: now }
   }
-  const [project, saved, { value: title }, env, mode, repo] = await Promise.all([
+  const [project, saved, { value: title }, env, mode, repo, roleEnv, ownerEnv] = await Promise.all([
     readProjectFile($, cwd),
     $.store.get(`name.${liveHash}`),
     $.state.get(SESSION_TITLE),
     $.env.get('SIELAY_LINK_NAME'),
     readMode($),
     sessionRepo($, cwd),
+    $.env.get('SIELAY_LINK_ROLE'),
+    $.env.get('SIELAY_LINK_OWNER'),
   ])
+  const role = sessionTag(roleEnv, project.role)
+  const owner = sessionTag(ownerEnv, project.owner)
   const fresh = resolveSessionName({
     env,
     saved: typeof saved === 'string' ? saved : undefined,
@@ -271,6 +292,8 @@ export async function buildSessionPayload($, rt, { withBuild = false } = {}) {
       // the project file names it; otherwise the folder (what the header shows as «proyecto»)
       ...(projectLabel(project.project, cwd) ? { project: projectLabel(project.project, cwd) } : {}),
       ...(repo ? { repo } : {}),
+      ...(role ? { role } : {}),
+      ...(owner ? { owner } : {}),
       ...buildFields,
     },
     nameSource: resolved.source,

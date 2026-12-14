@@ -3,6 +3,7 @@
 // Pure.
 
 import { ADDRESS } from './link-tool-address.js'
+import { neutralizeBody } from './link-inbound-framing.js'
 
 /** @type {Record<string, string>} */
 export const CODE_MESSAGES = {
@@ -31,7 +32,8 @@ const PAUSE_SCOPES = Object.freeze({
  * @returns {string}
  */
 export function describeHubError(err) {
-  const e = /** @type {{ kind?: string, code?: string, field?: string, scope?: string, message?: string }} */ (err ?? {})
+  const e = /** @type {{ kind?: string, code?: string, field?: string, scope?: string, message?: string, successor?: string, owner?: string }} */ (err ?? {})
+  if (e.code === 'peer_closed') return closedPeerNote(e)
   if (e.code === 'link_paused') {
     // own keys only: a scope like "toString" never reaches Object.prototype
     const where = e.scope && Object.hasOwn(PAUSE_SCOPES, e.scope) ? PAUSE_SCOPES[/** @type {keyof typeof PAUSE_SCOPES} */ (e.scope)] : 'para esta conversación'
@@ -48,6 +50,21 @@ export function describeHubError(err) {
   if (e.kind === 'rate_limited') return 'El hub pide esperar (demasiadas peticiones). Intenta en un momento.'
   if (e.kind === 'network') return 'No se pudo contactar al hub de sielay-link.'
   return `sielay-link: ${e.message ?? String(err)}`
+}
+
+/**
+ * A 409 peer_closed: the session took no new work. The model is told where to
+ * pass it (the successor) or, without one, whom to ask (the owner, free text
+ * the closed session set, so it is neutralized and kept to one short line).
+ * @param {{ successor?: string, owner?: string }} e
+ * @returns {string}
+ */
+export function closedPeerNote(e) {
+  if (typeof e.successor === 'string' && ADDRESS.test(e.successor)) return `Esa sesión está cerrada; pásalo a ${e.successor}.`
+  const owner = typeof e.owner === 'string' ? oneLine(neutralizeBody(e.owner)).slice(0, 80) : ''
+  return owner
+    ? `Esa sesión está cerrada y no dejó sucesor; pregunta a su dueño: ${owner}.`
+    : 'Esa sesión está cerrada y no dejó sucesor; pregunta a su dueño.'
 }
 
 /** Why a conversation closed, when the hub does not name who closed it. */
@@ -129,7 +146,7 @@ export function resultLine(r) {
   if (r?.ok === true) return `${sentLine(r, to)}${typeof r.conversation_id === 'string' ? ` · conv=${r.conversation_id}` : ''}`
   const why = r?.code === 'conversation_closed'
     ? closedConversationNote({ closedBy: r.closed_by, closedReason: r.closed_reason }).split('\n')[0]
-    : describeHubError({ kind: 'http', code: r?.code, field: r?.field, scope: r?.scope, message: `hub answered ${r?.status ?? '?'}` })
+    : describeHubError({ kind: 'http', code: r?.code, field: r?.field, scope: r?.scope, successor: r?.successor, owner: r?.owner, message: `hub answered ${r?.status ?? '?'}` })
   return `No enviado a ${to}: ${why}`
 }
 
@@ -137,6 +154,12 @@ export function resultLine(r) {
 const oneLine = v => String(v).replace(/\s+/g, ' ').trim()
 
 /** A disconnected session says so; a connected one only when its mode reading is not fresh. @param {Record<string, unknown>} p */
+/** A closed session keeps its name: the row says so and names who takes its work. */
+const peerClosure = p => {
+  if (!p.closed_at) return null
+  return typeof p.successor === 'string' && ADDRESS.test(p.successor) ? `cerrada → ${p.successor}` : 'cerrada'
+}
+
 const peerFreshness = p => {
   if (p.online === false) return `desconectada, visto ${p.last_seen_at}`
   return p.mode_fresh === false ? `modo sin lectura${readingAgo(p.mode_age_s)}` : null
@@ -153,6 +176,6 @@ export function peersText(self, peers, machine) {
   const wanted = machine?.trim()
   const rows = peers
     .filter(p => !wanted || String(p.address).split('/')[1] === wanted)
-    .map(p => [p.address, p.state, p.mode, p.project, peerFreshness(p)].filter(Boolean).map(oneLine).join(' · '))
-  return [`tu_direccion: ${self ?? 'sin asignar'}`, 'dirección · estado · modo · proyecto', ...rows].join('\n')
+    .map(p => [p.address, p.state, p.role, p.mode, p.project, peerClosure(p), peerFreshness(p)].filter(Boolean).map(oneLine).join(' · '))
+  return [`tu_direccion: ${self ?? 'sin asignar'}`, 'dirección · estado · rol · modo · proyecto', ...rows].join('\n')
 }
