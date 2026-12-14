@@ -10,6 +10,19 @@ Referencia del Paso 0.2 de `checkpoint`. Léela cuando el repo no tenga la secci
 - Push: rama+PR | main directo | no pushear
 - Handoff: <ruta de archivo> | estado | pantalla
 - Reporte: <ruta con {AAMMDD} y {terminal}>[; corte HH:MM <zona IANA>][; fuera de <host>: link <dirección>] | no
+- Wiki: <ruta de la wiki dentro del repo>
+- Bitácora: git | log.md
+- Skills: <ruta de las skills del repo>
+- Docs al terminar: obligatorio | no
+- Autorizaciones: <prefijo del id>[; herramienta <nombre>][; también <prefijo>, <prefijo>]
+```
+
+`Wiki`, `Bitácora`, `Skills` y `Docs al terminar` son opcionales; sin ellas, el Paso 2 no revisa wiki ni skills. Lo que hacen está en la sección «Wiki».
+
+La línea `Autorizaciones` es opcional y dice cómo cita el repo un sí verificable: el prefijo del id (el número va pegado: `<prefijo>12`), la herramienta que lo verifica y otros prefijos que también cuentan como id (`<prefijo>` seguido de cualquier texto sin espacios). Sin ella, `--verificar` no revisa aprobaciones. Cada prefijo va sin espacios y una parte que no se entiende es error:
+
+```
+- Autorizaciones: ok-; herramienta verificar_ok; también ticket:, correo:
 ```
 
 La línea `Reporte` es opcional; sus partes van separadas por `;`:
@@ -47,6 +60,11 @@ Ejemplo (repo que cierra en un solo archivo y trabaja en main):
 | **Push** | `rama+PR` · `main directo` · `no pushear`, con excepciones por repo después de `;` | `rama+PR` para todos los repos |
 | **Handoff** | `<ruta>`: ese archivo. `estado`: dentro del archivo de estado. `pantalla`: solo en el chat | Si `Estado` es una ruta: `estado` (dentro de ese archivo). Si no: `HANDOFF.md` en el plan activo; si no hay plan activo o está fuera del repo o es de solo lectura, `pantalla` |
 | **Reporte** | `<ruta>` (con corte y link opcionales): el bloque de reporte se agrega ahí, en todos los modos. `no`: no hay reporte | `~/handoffs/reportes/{AAMMDD}-{terminal}.md`, fecha local, sin corte |
+| **Wiki** | `<ruta>`: la wiki del repo (método Karpathy); el Paso 2 la mantiene y la revisa con `scripts/wiki-lint.mjs`. Tiene que quedar dentro del repo | sin wiki |
+| **Bitácora** | `log.md`: entrada en `<wiki>/log.md` por cada cambio. `git`: la historia sale de git y no se exige `log.md` (un `log.md` compartido choca en la merge queue) | `log.md` |
+| **Skills** | `<ruta>`: skills del repo que se actualizan cuando la sesión cambió cómo se hace algo | sin skills |
+| **Docs al terminar** | `obligatorio`: si la sesión editó código, crons o planes, no cierra sin decir qué actualizó en la wiki o la skill, o por qué no hacía falta | `no` |
+| **Autorizaciones** | `<prefijo>[; herramienta <n>][; también <p>, …]`: `--verificar` lista cada id citado con ese prefijo (para verificarlo con la herramienta) y cada frase de aprobación sin id | sin revisión de aprobaciones |
 
 ## Reglas
 
@@ -57,3 +75,47 @@ Ejemplo (repo que cierra en un solo archivo y trabaja en main):
 - **Excepción que no existe:** si una excepción de `Push` nombra un repo que no está en este host, dilo; no adivines a cuál se refería.
 - **Modo `continuar`:** el contrato se resuelve igual, pero solo se usa para saber dónde está el repo y su flujo; `continuar` no escribe estado ni docs, no pushea y deja el handoff en pantalla (ver el SKILL.md). El reporte (Paso 6) sí corre: es lo único que escribe.
 - **El reporte solo agrega.** Nunca reescribe ni borra bloques anteriores, y se escribe solo con `scripts/reporte.mjs`. El script redacta secretos con las mismas reglas que el inventario y conserva los nombres legibles largos (build_id, ramas); una frase larga solo en minúsculas con guiones no se redacta, así que no se anotan contraseñas en el reporte.
+
+## Wiki
+
+Formato que usa el Paso 2 cuando la wiki no trae su propio `schema.md`. Si lo trae, manda el `schema.md`.
+
+**Página.** Archivo kebab-case; `name` es igual al nombre del archivo. Encabezado obligatorio con siete claves: `title`, `category`, `last_reviewed` (AAAA-MM-DD), `status` (`active`, `stale` o `archived`), `name`, `description` (una línea para decidir si la página sirve) y `metadata.type` (`user`, `feedback`, `project` o `reference`). Se recomiendan `sources` (rutas a las fuentes) y `related`, que va en ambos sentidos: si A lista a B, B lista a A.
+
+```markdown
+---
+title: <título>
+category: feedback
+last_reviewed: 2026-12-14
+status: active
+name: <nombre-del-archivo>
+description: <una línea>
+metadata:
+  type: feedback
+sources:
+  - docs/<fuente>.md
+related:
+  - <otra-pagina>
+---
+
+## TL;DR
+2 a 4 frases; lo nuevo se integra aquí.
+
+## Why
+## How to apply
+## Cross-References
+```
+
+**`index.md`.** Una línea por página, `- [Título](ruta.md) — gancho`, de 200 caracteres o menos. El mismo tope aplica a los renglones de `MEMORY.md`. Una página archivada sale del índice y no se borra.
+
+**`log.md`** (solo con `Bitácora: log.md`). Solo agrega, lo más nuevo al final:
+
+```
+## [AAAA-MM-DD HH:MM] ingest|query|lint|create|archive | <qué>
+- Pages touched: <página>, <página>
+- Result: <una línea>
+```
+
+En un repo que ya lleva bitácora en `docs/journals/`, la wiki usa `Bitácora: git`: `log.md` no se vuelve un segundo journal.
+
+**Revisión.** `wiki-lint.mjs --repo <raíz>` solo avisa y sale con 0: claves que faltan, `name` distinto del archivo, páginas fuera de `index.md`, ligas rotas, `related` sin vuelta, renglones largos de los índices y, con `log.md`, el formato y la entrada de hoy. `raw/` no se revisa. Con `--semanal` agrega páginas huérfanas y viejas (`last_reviewed` de más de 90 días; `--dias N` lo cambia). La revisión de los lunes es un cron del repo que corre `wiki-lint.mjs --repo <raíz> --semanal` y deja el reporte donde el repo diga; checkpoint no crea ese cron.

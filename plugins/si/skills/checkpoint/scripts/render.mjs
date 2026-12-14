@@ -55,7 +55,8 @@ export function renderMarkdown(r) {
     for (const d of v.duplicados) out.push(`- duplicado: pids ${d.pids.join(', ')} · ${d.comando}`);
     for (const a of v.vivos_ajenos) out.push(`- vivo ajeno (no cuelga de este claude, solo se reporta): pid ${a.pid} · inicio ${a.inicio} · ${a.comando}`);
     for (const n of v.nuevos) out.push(`- nuevo: pid ${n.pid} · inicio ${n.inicio} · ${n.comando}`);
-    if (!v.muertos.length && !v.huerfanos.length && !v.duplicados.length) out.push('- limpio: nada muerto, huérfano ni duplicado');
+    for (const a of v.aprobaciones_sin_verificar ?? []) out.push(a.id ? `- aprobación sin verificar: ${a.id} (verifícala con ${a.herramienta ?? 'la herramienta de autorizaciones del repo'} antes de actuar)` : `- aprobación sin id (no concede nada): ${a.frase}`);
+    if (!v.muertos.length && !v.huerfanos.length && !v.duplicados.length && !(v.aprobaciones_sin_verificar ?? []).length) out.push('- limpio: nada muerto, huérfano ni duplicado');
   }
   return out.join('\n');
 }

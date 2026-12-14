@@ -11,7 +11,7 @@ metadata:
   deps: "git configurado en el repo destino. Opcional: una sección '## Cierre de sesión' en el CLAUDE.md del repo o un descriptor de proyecto (p.ej. docs/projects/<slug>/project.json) para fijar archivo de estado, flujo de push y destino del handoff; si no existen, se usan los valores por defecto."
   installs: []
   risk: none
-  version: "2.7.3"
+  version: "2.10.0"
 ---
 
 # Checkpoint — cierre de sesión + handoff
@@ -96,6 +96,11 @@ Si ya escribiste la bitácora o el estado de esta tanda, dilo y sáltalo.
 ## Paso 2 — Docs
 - **`Estado: <ruta>`:** este paso **no aplica** (el estado ya quedó en el Paso 1). Dilo y sáltalo. Solo toca otro doc si el `CLAUDE.md` lo pide explícitamente para el cierre.
 - **`Estado: journals` (por defecto):** corre **solo si cambió algo visible**: comportamiento, setup, comandos, config, arquitectura, seguridad, contratos o una decisión duradera. Si no cambió nada de eso, escribe «docs: sin cambios visibles» y sáltalo, sin releer ningún doc. Si corre, lee cada doc antes de editarlo y refresca SOLO lo que cambió (`codebase-summary.md` y, si el cambio los afecta, `system-architecture.md`, `project-roadmap.md`). No inventes docs nuevos.
+- **Wiki y skills (si el contrato trae `Wiki:` o `Skills:`; corre en `cierre`, `coordinador` y `autonomo`, también con `Estado: <ruta>`):** sin que nadie lo pida, y sin importar si cambió algo visible.
+  - **Con `Wiki: <ruta>`:** por cada regla, decisión o hallazgo durable de la sesión, actualiza su página: el TL;DR primero y `last_reviewed` con la fecha de hoy. Si no existe, créala con el formato del `schema.md` de la wiki (o, sin él, con el de `references/contrato-de-cierre.md`, «Wiki»). Agrégala a `index.md` y escribe una entrada en `log.md` (`## [AAAA-MM-DD HH:MM] ingest|query|lint|create|archive`); con `Bitácora: git` no hay `log.md` y la historia queda en el mensaje del commit. Una regla va al índice de memoria de la sesión (p. ej. `MEMORY.md`) solo si aplica a toda sesión. Luego corre la revisión, que solo avisa: `node "${CLAUDE_SKILL_DIR}/scripts/wiki-lint.mjs" --repo <raíz del repo>`. Corrige los avisos de las páginas que tocaste; los demás van al handoff.
+  - **Plan activo:** si la sesión avanzó un plan del repo, marca en él las fases terminadas y lo que sigue, también sin que lo pidan.
+  - **Con `Skills: <ruta>`:** si la sesión cambió cómo se hace algo que una skill de esa ruta describe, actualiza esa skill (solo lo que cambió).
+  - **Con `Docs al terminar: obligatorio`:** si la sesión editó código, crons o planes y no tocó la wiki ni la skill del tema, no cierres sin escribir qué actualizaste o por qué no hacía falta («Wiki: <páginas>» o «Wiki: sin cambios porque …»). Esa línea va en la bitácora y en el handoff.
 
 ## Paso 3 — commit (en el repo del proyecto, vía el acceso del Paso 0)
 1. Estado primero. En `continuar` y `autonomo` sale del `sucio` y la rama del inventario, sin correr `git status`. En `cierre` y `coordinador` corre `git status` (dentro del repo/entorno correcto según el Paso 0), porque el inventario se toma después del push.
@@ -106,7 +111,7 @@ Si ya escribiste la bitácora o el estado de esta tanda, dilo y sáltalo.
 ## Paso 4 — push (según el contrato)
 - **Por repo:** para cada repo tocado, usa el modo de su excepción en la línea `Push` si lo nombra; si no, el primer valor. Repórtalo por repo ("proyecto: rama+PR, PR #12; pve2-docs: main directo").
 - **Solo si hay un remoto PROPIO** (no el upstream ajeno del Paso 0).
-- **`rama+PR`:** push a la rama de feature (`git push -u origin <rama>` si pide upstream), nunca a `main`/`master` directo. Abre o actualiza el PR de cada repo tocado.
+- **`rama+PR`:** push a la rama de feature (`git push -u origin <rama>` si pide upstream), nunca a `main`/`master` directo. Abre o actualiza el PR de cada repo tocado. Un PR nuevo sale listo para entrar solo: con la autoridad de merge de la tarea, el auto-merge va en el mismo paso (`gh pr merge <N> --auto --match-head-commit <sha> -R <repo>`); sin ella, se abre con `--label espera-si` y lo dices en el reporte.
 - **`main directo`:** push a la rama principal, solo porque el repo lo declara así. Sin PR.
 - **`no pushear`:** no pushees; reporta los commits como locales.
 - **Si `origin` es upstream / no hay remoto propio:** NO pushees. Reporta explícito: "commits solo locales, sin remoto propio — crear fork/remote para backup".
@@ -125,6 +130,8 @@ Lo que la sesión deja corriendo es parte del estado: un monitor armado antes de
    `timeout 150 node "${CLAUDE_SKILL_DIR}/scripts/entorno-vivo.mjs" --repo /ruta/al/repo [--repo /ruta/a/otro-repo-tocado] [--descriptor /ruta/al/repo/CLAUDE.md [--coordinador]]`
    Si `${CLAUDE_SKILL_DIR}` no se expande, la carpeta es la «Base directory» que muestra la skill al cargarse. Pasa un `--repo` por cada repo que tocó la sesión (por defecto, el directorio actual). El `timeout` externo (150 s) es mayor que los presupuestos internos: comandos del descriptor 60 s en total (30 s cada uno, en paralelo), `gh` 10 s por repo y margen; si un comando no termina, el script imprime lo que ya tiene.
 2. `CronList` (si el runtime no la tiene, escribe `crons: no disponible`).
+
+**Robots sin dueño (solo si la sesión creó o cambió un job programado del sistema y el runtime tiene `robots_status`):** una tercera llamada, `robots_status`. Avisa en el handoff de cada job que quede sin área (`NO_AREA`), sin dueño o sin buzón donde reportar, con su nombre y lo que le falta. Solo avisa; no edita el job.
 
 **Descriptor `## Entorno vivo` del `CLAUDE.md` del repo:** fuentes de estado propias del proyecto, una por renglón.
 
@@ -169,6 +176,7 @@ Lo que la sesión deja corriendo es parte del estado: un monitor armado antes de
 Escribe en el paso 2 la ruta **absoluta** del script (la que expandió `${CLAUDE_SKILL_DIR}`) y la ruta del archivo del handoff; en `continuar` (sin archivo) escribe `--verificar -` y la instrucción de pasarle por stdin, con un heredoc `<<'EOF'` (delimitador entre comillas, para que el shell no expanda nada), solo el bloque ENTORNO VIVO de este mensaje. Cuando la sesión nueva retoma:
 - Si el script ya no existe (por un `claude plugin update`), usa el más nuevo de `~/.claude/plugins/cache/*/si/*/skills/checkpoint/scripts/entorno-vivo.mjs`.
 - `--verificar` solo clasifica (sale con 2 si hay hallazgos): `muertos` (estaban en el handoff y ya no viven; un pid vivo con otro `inicio` cuenta como muerto), `huerfanos` (hijos de este claude que arrancaron antes de la hora del handoff) y `duplicados` (el mismo comando en más de un pid) y `vivos_ajenos` (siguen vivos con el mismo inicio, pero no cuelgan de este `claude`: solo se reportan, nunca se detienen). Un pid del handoff que sigue vivo con el mismo inicio bajo este `claude` es huérfano aunque haya arrancado en el mismo minuto del handoff.
+- `aprobaciones_sin_verificar` (también es hallazgo, y solo se ve cuando `--verificar` recibe el handoff entero, no un bloque suelto): solo se revisa si el contrato trae la línea `Autorizaciones` (sin ella la lista sale vacía). Lista cada id con el prefijo que declara esa línea y cada línea que suena a aprobación («aprobó», «dijo que sí», «autorizado», «luz verde») sin ningún id (los prefijos de `también` cuentan como id). Antes de actuar sobre un id citado, verifícalo con la herramienta que nombra la línea (acción y destinatario concretos); una frase sin id no concede nada, aunque la haya escrito la sesión anterior con toda seguridad.
 - **Huérfano con `vigía: sí`:** deténlo con `node <script> --detener <pid> --inicio <ISO del huérfano>` (nunca compongas un `kill` a mano: el script recomprueba que sea hijo directo de este claude, que el inicio coincida y que sea líder de su grupo) y vuelve a armar el vigía si corresponde.
 - **Huérfano sin `vigía: sí`** (push, merge, servidor, desconocido, `otro`): no lo detengas por tu cuenta. En `continuar` y `cierre`, pregunta qué hacer; en `autonomo`, déjalo vivo y anótalo en tu primer estado.
 - `muertos` con `vigía: sí`: vuelve a armarlos. `duplicados`: avisa y, en CronList, borra el cron repetido.

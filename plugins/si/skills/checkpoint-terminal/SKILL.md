@@ -11,7 +11,7 @@ metadata:
   deps: "La skill checkpoint del mismo plugin, porque usa sus scripts. git configurado; gh opcional para ver PRs."
   installs: []
   risk: none
-  version: "1.0.0"
+  version: "1.1.0"
 ---
 
 # Checkpoint de terminal
@@ -24,13 +24,15 @@ Sin leer ni correr nada más, una llamada Bash, con un `--repo` por cada worktre
 
 ```bash
 node "${CLAUDE_SKILL_DIR}/../checkpoint/scripts/ligero.mjs" --terminal <nombre> --encargo-cerrado --repo <ruta> --descriptor /ruta/al/repo/CLAUDE.md <<'EOF_CUERPO'
-- Hecho: PRs, commits y deploys de esta tanda, cada uno con su hora
+- Hecho: PRs, commits y deploys de esta tanda, cada uno con su hora y su evidencia (PR, URL del run o sha)
 - Quedó: lo que sigue o lo que espera, y de quién
 - Retro: qué salió bien · qué salió mal · qué mejorar
 EOF_CUERPO
 ```
 
 Solo lo de esta tanda, con SHAs de 8 caracteres: uno completo se redacta. `<nombre>` es el de la sesión.
+
+Todo lo que la línea «Hecho» declare terminado, mergeado, desplegado o en verde lleva su prueba verificable (número de PR, URL del run o sha), porque quien recibe el aviso la comprueba antes de darlo por bueno. Si no hay evidencia, la línea dice «sin evidencia: <por qué>» en lugar de afirmar el resultado.
 
 | Salida | Qué pasó | Qué haces |
 |---|---|---|
