@@ -14,9 +14,16 @@ Referencia del Paso 0.2 de `checkpoint`. Léela cuando el repo no tenga la secci
 - Bitácora: git | log.md
 - Skills: <ruta de las skills del repo>
 - Docs al terminar: obligatorio | no
+- Autorizaciones: <prefijo del id>[; herramienta <nombre>][; también <prefijo>, <prefijo>]
 ```
 
 `Wiki`, `Bitácora`, `Skills` y `Docs al terminar` son opcionales; sin ellas, el Paso 2 no revisa wiki ni skills. Lo que hacen está en la sección «Wiki».
+
+La línea `Autorizaciones` es opcional y dice cómo cita el repo un sí verificable: el prefijo del id (el número va pegado: `<prefijo>12`), la herramienta que lo verifica y otros prefijos que también cuentan como id (`<prefijo>` seguido de cualquier texto sin espacios). Sin ella, `--verificar` no revisa aprobaciones. Cada prefijo va sin espacios y una parte que no se entiende es error:
+
+```
+- Autorizaciones: ok-; herramienta verificar_ok; también ticket:, correo:
+```
 
 La línea `Reporte` es opcional; sus partes van separadas por `;`:
 - **Ruta:** un `.md` dentro del home (absoluta o con `~/`), sin `..` ni carpetas o archivos ocultos; si ya existe, debe ser un archivo normal (no un symlink), y la carpeta, ya resuelta, debe quedar dentro del home. `{AAMMDD}` es el día del reporte y `{terminal}`, el nombre de la sesión.
@@ -57,6 +64,7 @@ Ejemplo (repo que cierra en un solo archivo y trabaja en main):
 | **Bitácora** | `log.md`: entrada en `<wiki>/log.md` por cada cambio. `git`: la historia sale de git y no se exige `log.md` (un `log.md` compartido choca en la merge queue) | `log.md` |
 | **Skills** | `<ruta>`: skills del repo que se actualizan cuando la sesión cambió cómo se hace algo | sin skills |
 | **Docs al terminar** | `obligatorio`: si la sesión editó código, crons o planes, no cierra sin decir qué actualizó en la wiki o la skill, o por qué no hacía falta | `no` |
+| **Autorizaciones** | `<prefijo>[; herramienta <n>][; también <p>, …]`: `--verificar` lista cada id citado con ese prefijo (para verificarlo con la herramienta) y cada frase de aprobación sin id | sin revisión de aprobaciones |
 
 ## Reglas
 

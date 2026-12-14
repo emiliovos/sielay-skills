@@ -1,35 +1,17 @@
 // --verificar: compara el bloque ENTORNO VIVO de un handoff con los procesos
 // de ahora. Solo clasifica; no mata nada.
 import { SIN_COMANDO } from './procesos.mjs';
+import { aprobacionesDelHandoff } from './aprobaciones.mjs';
+
+export { aprobacionesDelHandoff, parseAutorizaciones } from './aprobaciones.mjs';
 
 const TOLERANCIA_MS = 2000; // el handoff guarda el inicio al segundo
 const VIGIA = /\s*\((?:vig[ií]a|rearmar):\s*(s[ií]|no)\)\s*$/i;
 
-// Frases con las que un handoff dice que alguien dio el sí (sin acentos y en minúsculas). Un id al lado la vuelve verificable.
-const FRASES_DE_APROBACION = [
-  /\baprob(?:o|ado|ada|aron)\b/, /\bautoriz(?:o|ado|ada)\b/, /\bdijo que si\b/, /\bdio (?:el|su) si\b/,
-  /\b(?:tiene|tienes|con) (?:el|su) si\b/, /\bvisto bueno\b/, /\bluz verde\b/, /\baut#(?!\d)/,
-];
-const CON_ID = /aut#\d+|popup:\S+|mensaje:[0-9a-f-]{8,}/;
-const sinAcentos = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-
-/**
- * Las aprobaciones que cita un handoff: `citadas` son los `aut#N` (se verifican con la herramienta de autorizaciones
- * del repo antes de actuar sobre ellos) y `sinId` las líneas que suenan a aprobación sin ningún id: no conceden nada.
- */
-export function aprobacionesDelHandoff(texto) {
-  const citadas = [...new Set(String(texto ?? '').match(/aut#\d+/g) ?? [])];
-  const sinId = [];
-  for (const l of String(texto ?? '').split('\n')) {
-    const n = sinAcentos(l);
-    if (FRASES_DE_APROBACION.some((re) => re.test(n)) && !CON_ID.test(n)) sinId.push(l.trim().slice(0, 160));
-  }
-  return { citadas, sinId: [...new Set(sinId)] };
-}
-
-export function parseHandoff(texto) {
+// `autorizaciones` es la línea Autorizaciones del contrato (parseAutorizaciones); sin ella no se revisan aprobaciones.
+export function parseHandoff(texto, autorizaciones = null) {
   const lineas = texto.split('\n');
-  const aprobaciones = aprobacionesDelHandoff(texto);
+  const aprobaciones = aprobacionesDelHandoff(texto, autorizaciones);
   const ini = lineas.findIndex((l) => /^##\s+ENTORNO VIVO\b/i.test(l));
   if (ini < 0) return { desde: null, filas: [], bloque: false, aprobaciones };
   const cab = /\((\d{4}-\d\d-\d\dT[\d:.]+Z)\)/.exec(lineas[ini]);
@@ -81,7 +63,7 @@ export function verificar({ filas, desde, tabla, procesos, claudePid, aprobacion
       comando: filas.find((f) => f.pid === p.pid).comando }));
   // Una aprobación citada en un handoff no es una aprobación: se lista para verificarla, y lo que no trae id no vale.
   const aprobaciones_sin_verificar = [
-    ...aprobaciones.citadas.map((id) => ({ id, estado: 'sin verificar' })),
+    ...aprobaciones.citadas.map((id) => ({ id, estado: 'sin verificar', ...(aprobaciones.herramienta ? { herramienta: aprobaciones.herramienta } : {}) })),
     ...aprobaciones.sinId.map((frase) => ({ frase, estado: 'sin id: no concede nada' })),
   ];
   return { desde: new Date(desde).toISOString().replace('.000Z', 'Z'), muertos, huerfanos, duplicados, nuevos, vivos_ajenos, aprobaciones_sin_verificar };

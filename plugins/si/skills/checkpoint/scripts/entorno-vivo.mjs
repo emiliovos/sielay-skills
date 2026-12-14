@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { fuenteDelSistema } from './fuentes.mjs';
 import { encontrarClaude, datosClaude, dirSesiones, inventario, listarSesiones, sesionVigente } from './procesos.mjs';
 import { estadoGit, ejecutar } from './git.mjs';
-import { parseHandoff, verificar, hayHallazgos } from './verificar.mjs';
+import { parseHandoff, parseAutorizaciones, verificar, hayHallazgos } from './verificar.mjs';
 import { detener } from './detener.mjs';
 import { parseDescriptor, resolverDescriptor } from './descriptor.mjs';
 import { renderMarkdown } from './render.mjs';
@@ -80,7 +80,13 @@ export async function correr(argv, deps = {}) {
 
   let handoff = null;
   if (o.verificar) {
-    try { handoff = parseHandoff(d.io.readFileSync(o.verificar === '-' ? 0 : o.verificar, 'utf8')); } catch (e) { return { codigo: 1, err: `no se pudo leer ${o.verificar}: ${e.code ?? e.message}` }; }
+    // La línea Autorizaciones sale del contrato del descriptor o, sin él, del de la raíz del repo (o de la carpeta de arranque).
+    const contrato = o.descriptor ? path.resolve(d.cwd, o.descriptor) : path.join(toplevel(path.resolve(d.cwd, o.repos[0] ?? '.'), d) ?? d.cwd, 'CLAUDE.md');
+    let textoContrato = null;
+    try { textoContrato = d.io.readFileSync(contrato, 'utf8'); } catch { /* sin contrato no hay revisión de aprobaciones */ }
+    let autorizaciones = null;
+    try { autorizaciones = parseAutorizaciones(textoContrato); } catch (e) { return { codigo: 1, err: `${contrato}: ${e.message}` }; }
+    try { handoff = parseHandoff(d.io.readFileSync(o.verificar === '-' ? 0 : o.verificar, 'utf8'), autorizaciones); } catch (e) { return { codigo: 1, err: `no se pudo leer ${o.verificar}: ${e.code ?? e.message}` }; }
     if (!tabla || !claudePid) return { codigo: 1, err: 'verificar necesita el inventario de procesos y un claude ancestro' };
   }
   const desde = o.desde ? Date.parse(o.desde) : handoff?.desde;

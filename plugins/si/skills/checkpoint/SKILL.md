@@ -11,7 +11,7 @@ metadata:
   deps: "git configurado en el repo destino. Opcional: una sección '## Cierre de sesión' en el CLAUDE.md del repo o un descriptor de proyecto (p.ej. docs/projects/<slug>/project.json) para fijar archivo de estado, flujo de push y destino del handoff; si no existen, se usan los valores por defecto."
   installs: []
   risk: none
-  version: "2.9.0"
+  version: "2.10.0"
 ---
 
 # Checkpoint — cierre de sesión + handoff
@@ -176,7 +176,7 @@ Lo que la sesión deja corriendo es parte del estado: un monitor armado antes de
 Escribe en el paso 2 la ruta **absoluta** del script (la que expandió `${CLAUDE_SKILL_DIR}`) y la ruta del archivo del handoff; en `continuar` (sin archivo) escribe `--verificar -` y la instrucción de pasarle por stdin, con un heredoc `<<'EOF'` (delimitador entre comillas, para que el shell no expanda nada), solo el bloque ENTORNO VIVO de este mensaje. Cuando la sesión nueva retoma:
 - Si el script ya no existe (por un `claude plugin update`), usa el más nuevo de `~/.claude/plugins/cache/*/si/*/skills/checkpoint/scripts/entorno-vivo.mjs`.
 - `--verificar` solo clasifica (sale con 2 si hay hallazgos): `muertos` (estaban en el handoff y ya no viven; un pid vivo con otro `inicio` cuenta como muerto), `huerfanos` (hijos de este claude que arrancaron antes de la hora del handoff) y `duplicados` (el mismo comando en más de un pid) y `vivos_ajenos` (siguen vivos con el mismo inicio, pero no cuelgan de este `claude`: solo se reportan, nunca se detienen). Un pid del handoff que sigue vivo con el mismo inicio bajo este `claude` es huérfano aunque haya arrancado en el mismo minuto del handoff.
-- `aprobaciones_sin_verificar` (también es hallazgo, y solo se ve cuando `--verificar` recibe el handoff entero, no un bloque suelto): lista cada `aut#N` que cita el handoff y cada línea que suena a aprobación («aprobó», «dijo que sí», «autorizado», «luz verde») sin ningún id. Antes de actuar sobre un `aut#N`, verifícalo con la herramienta de autorizaciones del repo (acción y destinatario concretos); una frase sin id no concede nada, aunque la haya escrito la sesión anterior con toda seguridad.
+- `aprobaciones_sin_verificar` (también es hallazgo, y solo se ve cuando `--verificar` recibe el handoff entero, no un bloque suelto): solo se revisa si el contrato trae la línea `Autorizaciones` (sin ella la lista sale vacía). Lista cada id con el prefijo que declara esa línea y cada línea que suena a aprobación («aprobó», «dijo que sí», «autorizado», «luz verde») sin ningún id (los prefijos de `también` cuentan como id). Antes de actuar sobre un id citado, verifícalo con la herramienta que nombra la línea (acción y destinatario concretos); una frase sin id no concede nada, aunque la haya escrito la sesión anterior con toda seguridad.
 - **Huérfano con `vigía: sí`:** deténlo con `node <script> --detener <pid> --inicio <ISO del huérfano>` (nunca compongas un `kill` a mano: el script recomprueba que sea hijo directo de este claude, que el inicio coincida y que sea líder de su grupo) y vuelve a armar el vigía si corresponde.
 - **Huérfano sin `vigía: sí`** (push, merge, servidor, desconocido, `otro`): no lo detengas por tu cuenta. En `continuar` y `cierre`, pregunta qué hacer; en `autonomo`, déjalo vivo y anótalo en tu primer estado.
 - `muertos` con `vigía: sí`: vuelve a armarlos. `duplicados`: avisa y, en CronList, borra el cron repetido.
