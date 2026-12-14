@@ -9,6 +9,8 @@
 //   that stops following) is treated as an error, never followed by hand;
 // - 503 pauses, 401 stops, 429 backs off: the caller reads `HubError.kind`.
 
+import { ADDRESS } from './link-tool-address.js'
+
 export const ALLOWED_HUB_ORIGINS = Object.freeze(['https://sielay.cloud', 'https://sielay.vostec.mx'])
 export const DEFAULT_HUB_URL = 'https://sielay.cloud'
 
@@ -18,7 +20,7 @@ export class HubError extends Error {
   /**
    * @param {HubErrorKind} kind
    * @param {string} message
-   * @param {{ status?: number, code?: string, field?: string, scope?: string, retryAfterMs?: number, closedBy?: string, closedReason?: string }} [extra]
+   * @param {{ status?: number, code?: string, field?: string, scope?: string, retryAfterMs?: number, closedBy?: string, closedReason?: string, successor?: string, owner?: string }} [extra]
    */
   constructor(kind, message, extra = {}) {
     super(message)
@@ -33,6 +35,9 @@ export class HubError extends Error {
     /** Who closed the conversation a 409 conversation_closed names (an address), and why (end, idle, admin). */
     this.closedBy = extra.closedBy
     this.closedReason = extra.closedReason
+    /** A 409 peer_closed: the address to pass the work to, and who answers for the closed session. */
+    this.successor = extra.successor
+    this.owner = extra.owner
   }
 }
 
@@ -143,7 +148,9 @@ export function createHubClient($, { hubUrl, token }) {
     const scope = typeof data?.scope === 'string' ? data.scope.slice(0, 16) : undefined
     const closedBy = typeof data?.closed_by === 'string' ? data.closed_by.slice(0, 130) : undefined
     const closedReason = typeof data?.closed_reason === 'string' ? data.closed_reason.slice(0, 16) : undefined
-    throw new HubError('http', `hub answered ${res.status}${code ? ` ${code}` : ''}`, { status: res.status, code, field, scope, closedBy, closedReason })
+    const successor = typeof data?.successor === 'string' && ADDRESS.test(data.successor) ? data.successor : undefined
+    const owner = typeof data?.owner === 'string' ? data.owner.slice(0, 80) : undefined
+    throw new HubError('http', `hub answered ${res.status}${code ? ` ${code}` : ''}`, { status: res.status, code, field, scope, closedBy, closedReason, successor, owner })
   }
 
   return {
@@ -163,6 +170,8 @@ export function createHubClient($, { hubUrl, token }) {
     },
     /** @param {{ session: object }} body the terminal closing: the hub retires this session's row */
     endSession: async body => (await call('POST', '/sessions/self/end', body)).data,
+    /** @param {{ session: object, successor?: string }} body the session closes itself: it keeps its name, a send to it names the successor */
+    closeSession: async body => (await call('POST', '/sessions/self/close', body)).data,
     /** @param {{ onlineOnly?: boolean }} [opts] the hub lists only online sessions unless onlineOnly is false */
     /** @param {object} body link_watch: { session, repo, branch, ttl_h?, off? } */
     watch: async body => (await call('POST', '/watch', body)).data,

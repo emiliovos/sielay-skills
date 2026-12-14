@@ -183,3 +183,19 @@ test('409 link_paused keeps the scope the hub names, bounded; a non-string scope
   await assert.rejects(paused('x'.repeat(40)).send({}), err => err.scope === 'x'.repeat(16))
   await assert.rejects(paused(7).send({}), err => err.code === 'link_paused' && err.scope === undefined)
 })
+
+test('closeSession posts to the close route with the session and successor', async () => {
+  const f = fakeFetch(ok({ closed: true, closed_at: 't', successor: 'eva/box/web' }))
+  const client = createHubClient({ hubUrl: undefined, token: TOKEN, http: { fetch: f.fetch } })
+  const answer = await client.closeSession({ session: { name: 'api' }, successor: 'eva/box/web' })
+  assert.equal(`${f.calls[0].init.method} ${f.calls[0].url}`, 'POST https://sielay.cloud/api/link/sessions/self/close')
+  assert.deepEqual(f.calls[0].body, { session: { name: 'api' }, successor: 'eva/box/web' })
+  assert.equal(answer.successor, 'eva/box/web')
+})
+
+test('409 peer_closed keeps a valid successor and a bounded owner; anything else is dropped', async () => {
+  const closed = json => createHubClient({ hubUrl: undefined, token: TOKEN, http: fakeFetch(() => ({ status: 409, json: { code: 'peer_closed', ...json } })) })
+  await assert.rejects(closed({ successor: 'eva/box/web', owner: 'Eva' }).send({}), err => err.code === 'peer_closed' && err.successor === 'eva/box/web' && err.owner === 'Eva')
+  await assert.rejects(closed({ successor: 'not an address', owner: 'o'.repeat(200) }).send({}), err => err.successor === undefined && err.owner === 'o'.repeat(80))
+  await assert.rejects(closed({ successor: null, owner: 7 }).send({}), err => err.successor === undefined && err.owner === undefined)
+})

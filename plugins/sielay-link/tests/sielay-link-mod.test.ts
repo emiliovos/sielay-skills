@@ -219,7 +219,7 @@ test('without SIELAY_LINK_MINIMAL every tool is registered', { options: { link_t
   const { tools: registered } = fakeHost(on)
   fakeHub(on, () => ({ session: { id: 's' }, messages: [], strip: [], poll_after_ms: 60_000 }))
   await $.session.start({ cwd: '/srv/p', surface: 'terminal', isInteractive: true })
-  expect(registered).toEqual(['link_send', 'link_reply', 'link_peers', 'link_read', 'link_build_stage', 'link_watch'])
+  expect(registered).toEqual(['link_send', 'link_reply', 'link_peers', 'link_read', 'link_build_stage', 'link_watch', 'link_close'])
 })
 
 test('SIELAY_LINK_MINIMAL=1: only the message tools, no discovery line, and it still polls', { options: { link_token: 'test-token' } }, async ($, on) => {

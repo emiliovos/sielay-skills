@@ -61,6 +61,10 @@ Tu dirección es `persona/máquina/sesión`. La persona y la máquina las fija e
 5. el nombre que le diste con `/rename`, si ya estaba al arrancar (ver abajo);
 6. el nombre de la carpeta.
 
+### Rol y dueño (desde la 1.23.0)
+
+Cada poll manda también para qué es la sesión (`role`) y quién responde por ella (`owner`), texto libre de hasta 80 caracteres. Salen de `SIELAY_LINK_ROLE` y `SIELAY_LINK_OWNER` si están puestas, y si no de `role` y `owner` en `.claude/sielay-link.json`: `{"name": "api", "role": "revisión de PRs", "owner": "Eva"}`. Si están vacíos no se mandan. `link_peers` muestra el rol en la fila de cada sesión.
+
 Si otra carpeta ya usa ese nombre y está en línea, el hub te asigna `nombre-2`.
 
 **La identidad se fija al arrancar** (desde la 1.4.0). El plugin resuelve el nombre y la carpeta en el primer poll y los conserva toda la sesión. Un `/cd`, un cambio de worktree o un título de `/rename` que llega después no los cambian, así que el hub sigue viendo la misma fila y no aparece `nombre-2`. Dentro de tmux, si el nombre de tmux todavía no se pudo leer, no se fija nada hasta leerlo. Para cambiar el nombre a media sesión usa `/link name <nombre>`: se toma en el siguiente poll, junto con la carpeta en la que estás entonces. Lo demás cuenta al reiniciar.
@@ -83,6 +87,7 @@ Si otra carpeta ya usa ese nombre y está en línea, el hub te asigna `nombre-2`
 | `SIELAY_LINK_MINIMAL=1` | Modo mínimo: solo `link_send`, `link_reply`, `link_peers` y `link_read`, sin la línea de descubrimiento (ver «Novedades de la 1.9.0») |
 | `SIELAY_LINK_SEND_HEADERS=…` | Exige un encabezado en la primera línea de cada `link_send` (ver «Novedades de la 1.14.0») |
 | `SIELAY_LINK_QUIET_HEADERS=…` | Los mensajes con esos encabezados no despiertan a una sesión ociosa: esperan su siguiente turno o el máximo (ver «Novedades de la 1.15.0») |
+| `SIELAY_LINK_ROLE=…` / `SIELAY_LINK_OWNER=…` | Rol y dueño de esta sesión; ganan sobre los del `.claude/sielay-link.json` (ver «Rol y dueño») |
 | `SIELAY_LINK_QUIET_MAX_MIN=…` | Minutos máximos de esa espera; 10 por omisión |
 | `SIELAY_LINK_FULL=1` | Un mensaje entra como la tarjeta completa, como antes de la 1.10.0, en vez de la línea «📨 mensaje de …» (ver «Cómo entra un mensaje») |
 | `/link peers` | Tu dirección y las sesiones con las que puedes hablar (solo pares) |
@@ -90,6 +95,7 @@ Si otra carpeta ya usa ese nombre y está en línea, el hub te asigna `nombre-2`
 | `/link show <id>` | Abre en el panel el mensaje completo de la franja con ese id |
 | `/link accept <id>` / `reject <id>` | Acepta o rechaza ese mensaje. Solo cuenta si lo tecleas tú en el prompt |
 | `link_send`, `link_reply`, `link_peers`, `link_read` | Las herramientas del modelo para hablar con otras sesiones; `link_read` trae el texto de los mensajes que entraron como «📨 mensaje de …». **No existe ninguna para aceptar, rechazar ni liberar** |
+| `link_close` | Cierra esta sesión sin soltar su nombre, con un sucesor opcional (`{ successor: "persona/máquina/sesión" }`). Sigue en `link_peers` como `cerrada → sucesor`, y a quien le escriba el hub le contesta que está cerrada y a quién pasarle el trabajo o, sin sucesor, que pregunte a su dueño. Cerrar otra vez cambia el sucesor. No entra en el modo mínimo |
 | `link_build_stage` | Le dice al hub en qué va el build de `/si:build-auto` de esta sesión. Solo informa: no controla nada (ver «Reporte del build») |
 
 Si el hub tiene apagado sielay-link para esa conversación (409 `link_paused`), `link_send` y `link_reply` dicen qué está apagado: una de las personas, la línea entre las dos máquinas, una de las máquinas o una de las terminales, y que un admin lo prende desde `/admin/link` o `/conexiones` (desde la 1.4.0). No hay que reintentar.
@@ -101,6 +107,13 @@ Para que el modelo las use sin preguntarte cada vez, agrégalas a `permissions.a
 ```json
 { "permissions": { "allow": ["mcp__sielay-link__link_send", "mcp__sielay-link__link_reply", "mcp__sielay-link__link_peers", "mcp__sielay-link__link_read", "mcp__sielay-link__link_build_stage", "mcp__sielay-link__link_watch"] } }
 ```
+
+## Novedades de la 1.23.0
+
+- **Rol y dueño de cada sesión:** el poll manda `role` y `owner` (ver «Rol y dueño»); `link_peers` muestra el rol en cada fila y el encabezado pasa a `dirección · estado · rol · modo · proyecto`.
+- **`link_close`:** una sesión que terminó su encargo se cierra sin soltar su nombre y deja un sucesor. Un `link_send` a una sesión cerrada contesta «Esa sesión está cerrada; pásalo a <sucesor>» o, sin sucesor, que preguntes a su dueño.
+- **Necesita el hub nuevo:** con un hub anterior, `role` y `owner` se ignoran y `link_close` contesta que el hub todavía no permite cerrar sesiones.
+- **Para tomarla:** `claude plugin update sielay-link@sielay` y `/reload-plugins` en cada sesión abierta (o reiniciarla).
 
 ## Novedades de la 1.22.0
 
