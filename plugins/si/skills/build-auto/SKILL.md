@@ -11,7 +11,7 @@ metadata:
   deps: "git en el repo destino. Recomendado: AgentKit (skills /ak:*); sin él, cada etapa se hace con subagentes nativos. Opcional: /si:checkpoint para el cierre (--checkpoint) y red a context7.com (o su MCP) para consultar la doc de dependencias en las etapas 2 y 3."
   installs: []
   risk: none
-  version: "2.20.0"
+  version: "2.20.1"
 ---
 
 # Build-auto: backbone de proyecto autónomo
@@ -64,7 +64,7 @@ Lo que no está en este archivo está en `references/`:
 - `contrato-y-estimado.md`: el contrato de 8 campos, los criterios con su clave y el estimado calibrado. Antes del Frame, en los tres niveles.
 - `ficha-del-proyecto.md`: el Paso 0 (la ficha se descubre, no se pregunta), los hallazgos y las retros previas. Chico usa solo lo que `nivel-chico.md` marca.
 - `etapas.md`: las 8 etapas con su ruta AgentKit o nativa, los gates y las reglas de aprobación.
-- `presupuesto-de-contexto.md`: el corte a 110 K con checkpoint y cómo se activa (`--activar <build_id>` al reportar el arranque), la lectura dirigida, la concurrencia y los subagentes.
+- `presupuesto-de-contexto.md`: el corte de contexto con checkpoint, de dónde sale su cifra y cómo se activa (`--activar <build_id>` al reportar el arranque), la lectura dirigida, la concurrencia y los subagentes.
 - `reporte-sielay.md` (núcleo) y `reporte-sielay-anexo.md`: el reporte del build. Si la sesión tiene la herramienta `link_build_stage` (plugin `sielay-link`; si solo ves su nombre entre las diferidas, carga el esquema con ToolSearch y cuenta como tenerla), lee el núcleo antes del Frame y reporta en sus momentos; el anexo, al llegar a cada momento. El `build_id` es `<repo>-<carpeta-del-plan>`. Sin la herramienta, la skill sigue igual, sin error ni pregunta.
 - Antes de la etapa 4, lee las que apliquen y síguelas:
   - `ejecucion-autonoma.md`: antes de paralelizar, quién ejecuta, encargos, reglas durante la ejecución, qué reportan los revisores, el tope de revisiones y el de rondas de CI; incluye el evaluador de la etapa 6.
@@ -90,7 +90,7 @@ Un subagente que lee o explora devuelve un resumen de 1 a 2 K o escribe su salid
 
 ## Presupuesto de contexto
 Valen en los tres niveles (detalle y pasos del corte en `references/presupuesto-de-contexto.md`):
-- **Corte a 110 K automático, siempre con checkpoint.** Nunca un `/clear` sin checkpoint; nunca autocompactar a ciegas en el coordinador, ni usar la ventana de 1 M en builds autónomos.
+- **Corte de contexto automático, siempre con checkpoint.** La cifra la fija el repo; sin una, 110 K. Nunca un `/clear` sin checkpoint; nunca autocompactar a ciegas en el coordinador, ni usar la ventana de 1 M en builds autónomos.
 - **Lectura dirigida:** `grep -n` y lectura por rango; recorta las salidas de Bash. Una lectura amplia va a un subagente `Explore` que regresa un resumen.
 - **Pruebas remotas = ninguna local.** Si la compuerta corre en CI remoto, empuja y mira la corrida; ni los subagentes corren pruebas locales.
 
