@@ -12,7 +12,7 @@
 // Uso: node limpiar-terminal.mjs <pane> <handoff> <build_id> <archivo de estado>
 import { execFileSync } from 'node:child_process';
 import { rmSync } from 'node:fs';
-import { leer, escribir, bitacora, conControl } from './corte-estado.mjs';
+import { leer, escribir, bitacora, conControl, promptDeRetomar } from './corte-estado.mjs';
 
 const [pane, handoff, buildId, estado] = process.argv.slice(2);
 if (!pane || !handoff || !buildId || !estado || conControl(handoff)) process.exit(2);
@@ -21,7 +21,7 @@ const espera = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0,
 const tmux = (args, input) => execFileSync('tmux', args,
   { input, stdio: [input === undefined ? 'ignore' : 'pipe', 'pipe', 'ignore'], timeout: 5000 }).toString();
 const linea = (texto) => { tmux(['send-keys', '-t', pane, '-l', texto]); espera(1000); tmux(['send-keys', '-t', pane, 'Enter']); };
-const prompt = `Retoma desde ${handoff} (corte de contexto automático; build_id ${buildId}). Lee el handoff y sigue donde quedó.`;
+const prompt = promptDeRetomar(handoff, buildId);
 
 const pantalla = () => tmux(['capture-pane', '-p', '-t', pane]);
 const cuenta = (texto) => pantalla().split(texto).length - 1;

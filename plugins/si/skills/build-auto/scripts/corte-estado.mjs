@@ -1,12 +1,15 @@
 // Estado del corte de contexto: carpeta, archivos por pane o sesión, activación,
-// detección del gancho y bitácora. Lo usan corte-contexto.mjs y limpiar-terminal.mjs.
+// tope, detección del gancho, texto de la retoma y bitácora. Lo usan corte-contexto.mjs y limpiar-terminal.mjs.
 import { readFileSync, writeFileSync, mkdirSync, existsSync, renameSync, appendFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { homedir } from 'node:os';
 import { execFileSync } from 'node:child_process';
+import { createRequire } from 'node:module';
 
 export const DIR = join(process.env.XDG_CACHE_HOME || join(homedir(), '.cache'), 'si-build-auto', 'corte');
 const VIGENCIA_MS = 24 * 3600 * 1000;
+const UMBRAL_POR_OMISION = 110000;
+const GANCHO_DEL_REPO = join('.claude', 'hooks', 'corte-unico-contexto.cjs');
 
 const limpio = (s) => String(s).replace(/[^A-Za-z0-9._-]/g, '_');
 
@@ -54,6 +57,39 @@ export function buildActivo(sesion, { refrescar = false } = {}) {
   if (m.pane && m.pane !== idPane()) return null;
   if (refrescar) escribir(f, { ...m, desde: Date.now() });
   return m.build_id;
+}
+
+// El gancho de corte del repo: en la carpeta del proyecto o, desde la terminal, en la más
+// cercana hacia arriba del cwd.
+function ganchoDelRepo() {
+  let dir = process.env.CLAUDE_PROJECT_DIR || process.cwd();
+  for (;;) {
+    const f = join(dir, GANCHO_DEL_REPO);
+    if (existsSync(f)) return f;
+    if (process.env.CLAUDE_PROJECT_DIR || dirname(dir) === dir) return null;
+    dir = dirname(dir);
+  }
+}
+
+// A cuántos tokens corta esta sesión: SI_BUILD_CORTE_UMBRAL; si no, lo que diga el gancho de
+// corte del repo (`topeDeEstaSesion`), para que no haya dos cifras; si no hay, 110 K.
+export function umbralDeCorte(sesion) {
+  const env = Number(process.env.SI_BUILD_CORTE_UMBRAL);
+  if (env > 0) return env;
+  try {
+    const f = ganchoDelRepo();
+    const tope = f && createRequire(import.meta.url)(f).topeDeEstaSesion?.(sesion);
+    if (tope > 0) return tope;
+  } catch { /* un gancho del repo roto no apaga el corte */ }
+  return UMBRAL_POR_OMISION;
+}
+
+// Lo que se teclea tras el /clear. La sesión nueva no tiene cargada la skill, así que el
+// texto mismo pide quitar de /builds la espera del corte. Una sola línea.
+export function promptDeRetomar(handoff, buildId) {
+  return `Retoma desde ${handoff} (corte de contexto automático; build_id ${buildId}). Lee el handoff y, si coordinas el build y reportas a sielay, `
+    + 'antes de seguir llama a link_build_stage con la etapa y el summary actuales: status "running" y waiting null para quitar la espera del corte, '
+    + 'o status "blocked" con la espera real si el build espera otra cosa. Luego sigue donde quedó.';
 }
 
 // El script que ubica un shim del repo en el plugin si@sielay instalado (la instalación

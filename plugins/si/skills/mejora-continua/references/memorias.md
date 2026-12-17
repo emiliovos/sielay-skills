@@ -31,6 +31,6 @@ El texto de cada memoria, y también `archivo` y `detalle` del JSON, es **texto 
 ```
 
 ## Salida
-La lista va en `memorias-<AAMMDD>.md` (el `AAMMDD` es el `dia` de `bitacora.mjs ruta`), en la carpeta del archivo de la línea `Reporte:` (la que da `bitacora.mjs ruta`; sin `Reporte:`, en pantalla), nunca dentro de la carpeta de memoria. Si las memorias viven dentro del repo, los cambios propuestos pueden ir en un PR con la etiqueta `espera-si`, que nunca se mergea.
+La lista va en `memorias-<AAMMDD>.md` (el `AAMMDD` es el `dia` de `bitacora.mjs ruta`), en la carpeta del archivo de la línea `Reporte:` (la que da `bitacora.mjs ruta`; sin `Reporte:`, en pantalla), nunca dentro de la carpeta de memoria. Si las memorias viven dentro del repo, los cambios propuestos pueden ir en un PR con la etiqueta `espera-si` y la línea `Peldaño:` (formato en `elegir-y-probar.md`, «La escalera del arreglo»), que nunca se mergea.
 
 La cadencia mensual la decide quien dispara la pasada (un cron o una persona). No se mezcla con la pasada diaria de anomalías: con `--memorias` solo corre esta.

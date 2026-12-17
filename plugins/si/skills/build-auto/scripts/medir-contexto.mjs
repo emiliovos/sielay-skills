@@ -9,9 +9,10 @@ import { readFileSync, readdirSync, existsSync, statSync, realpathSync } from 'n
 import { join, basename, dirname } from 'node:path';
 import { homedir } from 'node:os';
 import { fileURLToPath } from 'node:url';
+import { umbralDeCorte } from './corte-estado.mjs';
 
 function parseArgs(argv) {
-  const out = { umbral: 110000 };
+  const out = { umbral: umbralDeCorte(process.env.CLAUDE_CODE_SESSION_ID || '') };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     const next = () => {
