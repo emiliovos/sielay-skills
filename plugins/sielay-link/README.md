@@ -112,7 +112,9 @@ Para que el modelo las use sin preguntarte cada vez, agrégalas a `permissions.a
 
 - **Un `link_send` sin encabezado ya no se niega:** con `SIELAY_LINK_SEND_HEADERS` puesta, un mensaje cuya primera línea no vacía no empieza con un encabezado sale con `MENSAJE` en una línea nueva arriba, y `link_send` agrega a su respuesta una línea que lo dice. Antes se negaba el envío entero (177 rechazos en 14 días). El neutro no es `AVANCE`, que no se contesta y puede no despertar, ni `DECISIÓN`: un encabezado que pone el plugin nunca registra una decisión ni da una autorización. La cita con id y el `aut#N` siguen igual.
 - **`ENCARGO` es encabezado válido** siempre que la variable esté puesta, sin cambiar el `env` de cada máquina, porque quien encarga primero no tiene número.
-- **El `#k` es opcional:** `DUDA ¿merge?` y `ENCARGO` pasan sin aviso. `DECISIÓN` sin número pasa con un aviso: el número lo da el coordinador y nadie lo inventa.
+- **El `#k` es opcional, salvo en `DECISIÓN`:** `DUDA ¿merge?` y `ENCARGO` pasan sin aviso. `DECISIÓN` sin número (o con uno a medias, como `#98abc`) se sigue negando, como en la 1.23.0, porque el freno del checkpoint solo reclama una `DECISIÓN` con su `#k`; la negación dice que se responda en la conversación de la duda con su `#k`, o que se mande como `ENCARGO` si es trabajo nuevo. Si la primera línea ya dice `MENSAJE`, no se agrega otra vez.
+- **La regla de espera no cambia:** `SIELAY_LINK_QUIET_HEADERS` lee la variable sola, sin `ENCARGO`, y su `#k` sigue pidiendo número: `DUDA ¿sigo?` despierta como en la 1.23.0.
+- **16 KB con el neutro:** el límite se mide con `MENSAJE` y su salto de línea puestos (8 bytes); si por ellos se pasa, la negación lo dice.
 - **La descripción de `link_send`** dice los encabezados y que no autorizan, así que el modelo los lee antes de escribir. `link_reply` sigue sin pedir encabezado.
 - **Para tomarla:** `claude plugin update sielay-link@sielay` y `/reload-plugins` en cada sesión abierta (o reiniciarla), cuando el `ref` del marketplace apunte a esta versión.
 

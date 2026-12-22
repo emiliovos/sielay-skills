@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { NEUTRAL_HEADER, parseSendHeaders, applySendHeader } from '../../plugins/sielay-link/mod/link-send-headers.js'
 import { runLinkTool } from '../../plugins/sielay-link/mod/link-tools.js'
 import { LINK_TOOL_SPECS } from '../../plugins/sielay-link/mod/link-tool-specs.js'
+import { parseQuietRule, isQuiet } from '../../plugins/sielay-link/mod/link-quiet-hold.js'
 
 const SPEC = 'DECISIÓN #k|AVANCE|ALERTA|DUDA #k'
 const rule = parseSendHeaders(SPEC, { builtIn: true })
@@ -19,12 +20,18 @@ test('con encabezado sale tal cual y sin aviso; el #k es opcional', () => {
   for (const t of ok) assert.deepEqual(applySendHeader(t, rule), { text: t, notice: null }, t)
 })
 
-test('DECISIÓN sin número pasa con aviso', () => {
-  for (const t of ['DECISIÓN tomada', 'DECISIÓN\nva']) {
+test('DECISIÓN sin número se niega y el aviso dice qué hacer sin decir quién numera', () => {
+  for (const t of ['DECISIÓN tomada', 'DECISIÓN\nva', 'DECISIÓN: va', 'DECISIÓN #k va', 'DECISIÓN #98abc va', 'DECISIÓN']) {
     const r = applySendHeader(t, rule)
-    assert.equal(r.text, t)
-    assert.match(r.notice, /DECISIÓN sin número: .*no lo inventes/)
+    assert.match(r.deny ?? '', /DECISIÓN sin número no sale.*link_reply.*#k.*ENCARGO/, t)
+    assert.doesNotMatch(r.deny, /coordinador|operacion/, t)
   }
+  assert.equal(applySendHeader('DUDA #98abc', rule).deny, undefined, 'el #k opcional sigue para los demás')
+})
+
+test('MENSAJE escrito a mano no se repite ni avisa', () => {
+  for (const t of ['MENSAJE\nhola', '  MENSAJE: hola']) assert.deepEqual(applySendHeader(t, rule), { text: t, notice: null }, t)
+  assert.equal(applySendHeader('MENSAJES\nhola', rule).text, 'MENSAJE\nMENSAJES\nhola')
 })
 
 test('sin encabezado sale con el neutro y avisa', () => {
@@ -47,6 +54,15 @@ test('el neutro no es AVANCE ni DECISIÓN y ningún camino automático escribe D
 test('ENCARGO solo se agrega a link_send, no a la regla de espera', () => {
   assert.deepEqual(parseSendHeaders('AVANCE').labels, ['AVANCE'])
   assert.deepEqual(parseSendHeaders('AVANCE|ENCARGO #k', { builtIn: true }).labels, ['AVANCE', 'ENCARGO #k'])
+  assert.equal(isQuiet('ENCARGO x', parseQuietRule('AVANCE')), false)
+  assert.equal(isQuiet('AVANCE x', parseQuietRule('AVANCE')), true)
+})
+
+test('en la regla de espera el #k sigue pidiendo número', () => {
+  const quiet = parseQuietRule('AVANCE|DUDA #k')
+  assert.equal(isQuiet('DUDA ¿sigo?', quiet), false)
+  assert.equal(isQuiet('DUDA #3 ¿sigo?', quiet), true)
+  assert.equal(isQuiet('DUDA #3abc', quiet), false)
 })
 
 test('los caracteres de regex en la variable se toman literales', () => {
@@ -99,4 +115,21 @@ test('link_reply queda libre y sin encabezado agregado', async () => {
   const r = await runLinkTool('link_reply', { conversation: 'c1', text: 'ok' }, deps(sent))
   assert.equal(r.deny, undefined)
   assert.equal(sent[0].body, 'ok')
+})
+
+test('link_send con DECISIÓN sin número se niega y no llega al hub', async () => {
+  const sent = []
+  const r = await runLinkTool('link_send', { to: 'a/b/c', text: 'DECISIÓN sí a mergear' }, deps(sent))
+  assert.match(r.deny ?? '', /DECISIÓN sin número/)
+  assert.equal(sent.length, 0)
+})
+
+test('sin encabezado, 16 KB se miden con el neutro puesto y el error lo dice', async () => {
+  const sent = []
+  const over = await runLinkTool('link_send', { to: 'a/b/c', text: 'x'.repeat(16_377) }, deps(sent))
+  assert.match(over.deny ?? '', /16 KB con el encabezado «MENSAJE».*8 bytes/)
+  assert.equal(sent.length, 0)
+  const fits = await runLinkTool('link_send', { to: 'a/b/c', text: 'x'.repeat(16_376) }, deps(sent))
+  assert.equal(fits.deny, undefined)
+  assert.equal(new TextEncoder().encode(sent[0].body).length, 16_384)
 })

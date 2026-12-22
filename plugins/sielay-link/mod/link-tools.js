@@ -14,7 +14,7 @@ import { LINK_TOOL_SPECS, MAX_RECIPIENTS } from './link-tool-specs.js'
 import { ownAddress, selfPrefixOf } from './link-discovery-context.js'
 import { ADDRESS } from './link-tool-address.js'
 import { CODE_MESSAGES, describeHubError, closedConversationNote, peersText, sendAnswer, resultLine } from './link-tool-messages.js'
-import { parseSendHeaders, applySendHeader } from './link-send-headers.js'
+import { NEUTRAL_HEADER, parseSendHeaders, applySendHeader } from './link-send-headers.js'
 
 export { describeHubError, closedConversationNote, LINK_TOOL_SPECS }
 
@@ -135,12 +135,16 @@ export async function runLinkTool(name, input, deps) {
     const textError = checkText(input.text)
     if (textError) return { deny: textError }
     // link_send never refuses a missing header: it goes out with the neutral one and the sender is told.
-    const { text, notice } = name === 'link_send'
+    // It refuses only a DECISIÓN without its number, which the checkpoint's brake would not see.
+    const { text, notice, deny } = name === 'link_send'
       ? applySendHeader(String(input.text), parseSendHeaders(deps.sendHeaders, { builtIn: true }))
-      : { text: input.text, notice: null }
+      : { text: input.text, notice: null, deny: undefined }
+    if (deny) return { deny }
     const withNotice = (/** @type {string} */ r) => (notice ? `${r}\n${notice}` : r)
-    const headedError = text === input.text ? null : checkText(text)
-    if (headedError) return { deny: headedError }
+    if (text !== input.text && checkText(text)) {
+      const added = new TextEncoder().encode(text).length - new TextEncoder().encode(String(input.text)).length
+      return { deny: `El mensaje pasa de 16 KB con el encabezado «${NEUTRAL_HEADER}» que se le agregó (${added} bytes) porque la primera línea no traía uno. Ponle tu encabezado o recórtalo.` }
+    }
     const attachment = checkAttachment(input.attachment)
     if (typeof attachment === 'string') return { deny: attachment }
     /** @type {Record<string, unknown>} */
