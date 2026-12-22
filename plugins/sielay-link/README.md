@@ -114,7 +114,7 @@ Para que el modelo las use sin preguntarte cada vez, agrégalas a `permissions.a
 - **`ENCARGO` es encabezado válido** siempre que la variable esté puesta, sin cambiar el `env` de cada máquina, porque quien encarga primero no tiene número.
 - **El `#k` es opcional:** `DUDA ¿merge?` y `ENCARGO` pasan sin aviso. `DECISIÓN` sin número pasa con un aviso: el número lo da el coordinador y nadie lo inventa.
 - **La descripción de `link_send`** dice los encabezados y que no autorizan, así que el modelo los lee antes de escribir. `link_reply` sigue sin pedir encabezado.
-- **Para tomarla:** `claude plugin update sielay-link@sielay` y `/reload-plugins` en cada sesión abierta (o reiniciarla), cuando el marketplace quede fijado al tag `sielay-link-v1.24.0`.
+- **Para tomarla:** `claude plugin update sielay-link@sielay` y `/reload-plugins` en cada sesión abierta (o reiniciarla), cuando el `ref` del marketplace apunte a esta versión.
 
 ## Novedades de la 1.23.0
 
