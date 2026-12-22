@@ -14,7 +14,7 @@ import { LINK_TOOL_SPECS, MAX_RECIPIENTS } from './link-tool-specs.js'
 import { ownAddress, selfPrefixOf } from './link-discovery-context.js'
 import { ADDRESS } from './link-tool-address.js'
 import { CODE_MESSAGES, describeHubError, closedConversationNote, peersText, sendAnswer, resultLine } from './link-tool-messages.js'
-import { parseSendHeaders, checkSendHeader } from './link-send-headers.js'
+import { parseSendHeaders, applySendHeader } from './link-send-headers.js'
 
 export { describeHubError, closedConversationNote, LINK_TOOL_SPECS }
 
@@ -134,8 +134,13 @@ export async function runLinkTool(name, input, deps) {
 
     const textError = checkText(input.text)
     if (textError) return { deny: textError }
-    const headerError = name === 'link_send' ? checkSendHeader(String(input.text), parseSendHeaders(deps.sendHeaders)) : null
-    if (headerError) return { deny: headerError }
+    // link_send never refuses a missing header: it goes out with the neutral one and the sender is told.
+    const { text, notice } = name === 'link_send'
+      ? applySendHeader(String(input.text), parseSendHeaders(deps.sendHeaders, { builtIn: true }))
+      : { text: input.text, notice: null }
+    const withNotice = (/** @type {string} */ r) => (notice ? `${r}\n${notice}` : r)
+    const headedError = text === input.text ? null : checkText(text)
+    if (headedError) return { deny: headedError }
     const attachment = checkAttachment(input.attachment)
     if (typeof attachment === 'string') return { deny: attachment }
     /** @type {Record<string, unknown>} */
@@ -147,12 +152,12 @@ export async function runLinkTool(name, input, deps) {
       if (to.length === 0 || to.length > MAX_RECIPIENTS) return { deny: `Pon entre 1 y ${MAX_RECIPIENTS} direcciones.` }
       const bad = to.find(a => !ADDRESS.test(a))
       if (bad !== undefined) return { deny: 'Cada dirección debe ser persona/máquina/sesión (mira link_peers).' }
-      const sent = await deps.client.send({ ...body, to, client_msg_id: deps.newId(), body: input.text, ...(attachment ? { attachment } : {}) })
+      const sent = await deps.client.send({ ...body, to, client_msg_id: deps.newId(), body: text, ...(attachment ? { attachment } : {}) })
       const results = Array.isArray(sent?.results) ? sent.results : []
       for (const r of results) {
         if (r?.ok === true && typeof r.conversation_id === 'string' && typeof r.to === 'string') await deps.rememberConversation(r.conversation_id, r.to)
       }
-      return { result: results.length > 0 ? results.map(resultLine).join('\n') : 'El hub no devolvió resultados.' }
+      return { result: withNotice(results.length > 0 ? results.map(resultLine).join('\n') : 'El hub no devolvió resultados.') }
     }
 
     if (name === 'link_send') {
@@ -171,7 +176,7 @@ export async function runLinkTool(name, input, deps) {
     sending.conv = typeof body.conversation_id === 'string' ? body.conversation_id : undefined
     sending.to = String(body.to)
     body.client_msg_id = deps.newId()
-    body.body = input.text
+    body.body = text
     if (attachment) body.attachment = attachment
     if (name === 'link_reply' && input.end === true) body.end = true
 
@@ -180,7 +185,7 @@ export async function runLinkTool(name, input, deps) {
       await deps.rememberConversation(sent.conversation_id, String(body.to))
       await noteSent({ conv: sent.conversation_id, to: String(body.to), end: body.end === true, gate: sent.gate, turn: sent.turn })
     }
-    return { result: sendAnswer(sent, String(body.to)) }
+    return { result: withNotice(sendAnswer(sent, String(body.to))) }
   } catch (err) {
     const e = /** @type {{ code?: string, closedBy?: string, closedReason?: string }} */ (err ?? {})
     if (e.code === 'conversation_closed') {

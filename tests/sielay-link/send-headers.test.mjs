@@ -1,37 +1,72 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { parseSendHeaders, checkSendHeader } from '../../plugins/sielay-link/mod/link-send-headers.js'
+import { NEUTRAL_HEADER, parseSendHeaders, applySendHeader } from '../../plugins/sielay-link/mod/link-send-headers.js'
 import { runLinkTool } from '../../plugins/sielay-link/mod/link-tools.js'
+import { LINK_TOOL_SPECS } from '../../plugins/sielay-link/mod/link-tool-specs.js'
 
 const SPEC = 'DECISIÓN #k|AVANCE|ALERTA|DUDA #k'
-const rule = parseSendHeaders(SPEC)
+const rule = parseSendHeaders(SPEC, { builtIn: true })
 
-test('sin la variable no se exige encabezado', () => {
+test('sin la variable el texto sale tal cual', () => {
   assert.equal(parseSendHeaders(undefined), null)
-  assert.equal(parseSendHeaders('  |  '), null)
-  assert.equal(checkSendHeader('hola', null), null)
+  assert.equal(parseSendHeaders('  |  ', { builtIn: true }), null)
+  assert.deepEqual(applySendHeader('hola', null), { text: 'hola', notice: null })
 })
 
-test('la primera línea no vacía con un encabezado pasa; #k pide un número', () => {
-  for (const t of ['AVANCE\nPR abierto', 'ALERTA: CI caído', 'DUDA #3 ¿merge?', 'DECISIÓN #98', '\n  AVANCE · listo']) {
-    assert.equal(checkSendHeader(t, rule), null, t)
+test('con encabezado sale tal cual y sin aviso; el #k es opcional', () => {
+  const ok = ['AVANCE\nPR abierto', 'ALERTA: CI caído', 'DUDA #3 ¿merge?', 'DUDA ¿merge?', 'DECISIÓN #98', '\n  AVANCE · listo',
+    'ENCARGO\nhaz X', 'ENCARGO #12 haz X', 'DECISIÓN#7 va']
+  for (const t of ok) assert.deepEqual(applySendHeader(t, rule), { text: t, notice: null }, t)
+})
+
+test('DECISIÓN sin número pasa con aviso', () => {
+  for (const t of ['DECISIÓN tomada', 'DECISIÓN\nva']) {
+    const r = applySendHeader(t, rule)
+    assert.equal(r.text, t)
+    assert.match(r.notice, /DECISIÓN sin número: .*no lo inventes/)
   }
 })
 
-test('sin encabezado, sin número o con una palabra que solo empieza igual se niega', () => {
-  for (const t of ['hola', 'DUDA ¿merge?', 'DECISIÓN tomada', 'AVANCES del día', 'avance', 'Te cuento\nAVANCE']) {
-    assert.match(checkSendHeader(t, rule), /Mensaje sin encabezado: .*«DUDA #k»/, t)
+test('sin encabezado sale con el neutro y avisa', () => {
+  for (const t of ['hola', 'AVANCES del día', 'avance', 'Te cuento\nAVANCE', 'ENCARGOS', 'DECISIONES']) {
+    const r = applySendHeader(t, rule)
+    assert.equal(r.text, `${NEUTRAL_HEADER}\n${t}`, t)
+    assert.match(r.notice, /Salió con «MENSAJE».*«ENCARGO #k»/, t)
   }
+})
+
+test('el neutro no es AVANCE ni DECISIÓN y ningún camino automático escribe DECISIÓN', () => {
+  assert.ok(!/^(AVANCE|DECISI)/i.test(NEUTRAL_HEADER))
+  for (const t of ['hola', 'DECISIÓN tomada', 'AVANCE', 'decisión #3 en minúsculas']) {
+    const added = applySendHeader(t, rule).text.slice(0, -t.length)
+    assert.ok(!/DECISI/i.test(added), t)
+  }
+  assert.equal(rule.re.test(NEUTRAL_HEADER), false, 'el neutro tampoco es uno de los encabezados de la regla')
+})
+
+test('ENCARGO solo se agrega a link_send, no a la regla de espera', () => {
+  assert.deepEqual(parseSendHeaders('AVANCE').labels, ['AVANCE'])
+  assert.deepEqual(parseSendHeaders('AVANCE|ENCARGO #k', { builtIn: true }).labels, ['AVANCE', 'ENCARGO #k'])
 })
 
 test('los caracteres de regex en la variable se toman literales', () => {
   const r = parseSendHeaders('[x]|a.b')
-  assert.equal(checkSendHeader('[x] hola', r), null)
-  assert.ok(checkSendHeader('aXb hola', r))
+  assert.equal(applySendHeader('[x] hola', r).notice, null)
+  assert.equal(applySendHeader('aXb hola', r).text, `${NEUTRAL_HEADER}\naXb hola`)
+})
+
+test('la descripción de link_send dice los encabezados y que no autorizan', () => {
+  const d = LINK_TOOL_SPECS.find(s => s.name === 'link_send').description
+  for (const w of ['DECISIÓN #k', 'AVANCE', 'ALERTA', 'DUDA #k', 'ENCARGO #k', '«MENSAJE»', 'aut#N']) assert.ok(d.includes(w), w)
 })
 
 const deps = sent => ({
-  client: { send: async b => (sent.push(b), { id: 'm', conversation_id: 'c1', turn: 1, turns_left: 9, gate: 'auto', status: 'queued' }), peers: async () => ({}) },
+  client: {
+    send: async b => (sent.push(b), Array.isArray(b.to)
+      ? { results: b.to.map(to => ({ ok: true, to, conversation_id: `c-${to}` })) }
+      : { id: 'm', conversation_id: 'c1', turn: 1, turns_left: 9, gate: 'auto', status: 'queued' }),
+    peers: async () => ({}),
+  },
   sessionFrom: async () => ({ name: 'api' }),
   conversationPeer: async () => 'a/b/c',
   rememberConversation: async () => {},
@@ -40,19 +75,28 @@ const deps = sent => ({
   sendHeaders: SPEC,
 })
 
-test('link_send sin encabezado se niega antes del hub; con encabezado se manda', async () => {
+test('link_send sin encabezado sale con el neutro y avisa, a uno o a varios', async () => {
   const sent = []
   const d = deps(sent)
-  assert.ok((await runLinkTool('link_send', { to: 'a/b/c', text: 'hola' }, d)).deny)
-  assert.ok((await runLinkTool('link_send', { to: ['a/b/c', 'a/b/d'], text: 'hola' }, d)).deny)
-  assert.equal(sent.length, 0)
-  assert.ok((await runLinkTool('link_send', { to: 'a/b/c', text: 'AVANCE\nhola' }, d)).result)
-  assert.equal(sent.length, 1)
+  const one = await runLinkTool('link_send', { to: 'a/b/c', text: 'hola' }, d)
+  assert.equal(one.deny, undefined)
+  assert.match(one.result, /\nSalió con «MENSAJE»/)
+  const many = await runLinkTool('link_send', { to: ['a/b/c', 'a/b/d'], text: 'hola' }, d)
+  assert.equal(many.deny, undefined)
+  assert.match(many.result, /\nSalió con «MENSAJE»/)
+  assert.deepEqual(sent.map(b => b.body), ['MENSAJE\nhola', 'MENSAJE\nhola'])
 })
 
-test('link_reply queda libre', async () => {
+test('link_send con ENCARGO sin número sale tal cual y sin aviso', async () => {
+  const sent = []
+  const r = await runLinkTool('link_send', { to: 'a/b/c', text: 'ENCARGO\nhaz X' }, deps(sent))
+  assert.doesNotMatch(r.result, /Salió/)
+  assert.equal(sent[0].body, 'ENCARGO\nhaz X')
+})
+
+test('link_reply queda libre y sin encabezado agregado', async () => {
   const sent = []
   const r = await runLinkTool('link_reply', { conversation: 'c1', text: 'ok' }, deps(sent))
   assert.equal(r.deny, undefined)
-  assert.equal(sent.length, 1)
+  assert.equal(sent[0].body, 'ok')
 })

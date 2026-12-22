@@ -85,7 +85,7 @@ Si otra carpeta ya usa ese nombre y está en línea, el hub te asigna `nombre-2`
 | `/link name <x>` | Fija el nombre de la sesión para esta carpeta |
 | `/link off` / `on` | Apaga o enciende la recepción en esta sesión. `SIELAY_LINK_OFF=1 claude` lo apaga del todo, sin herramientas |
 | `SIELAY_LINK_MINIMAL=1` | Modo mínimo: solo `link_send`, `link_reply`, `link_peers` y `link_read`, sin la línea de descubrimiento (ver «Novedades de la 1.9.0») |
-| `SIELAY_LINK_SEND_HEADERS=…` | Exige un encabezado en la primera línea de cada `link_send` (ver «Novedades de la 1.14.0») |
+| `SIELAY_LINK_SEND_HEADERS=…` | Encabezados de la primera línea de cada `link_send`; sin uno, sale con «MENSAJE» y avisa (ver «Novedades de la 1.24.0») |
 | `SIELAY_LINK_QUIET_HEADERS=…` | Los mensajes con esos encabezados no despiertan a una sesión ociosa: esperan su siguiente turno o el máximo (ver «Novedades de la 1.15.0») |
 | `SIELAY_LINK_ROLE=…` / `SIELAY_LINK_OWNER=…` | Rol y dueño de esta sesión; ganan sobre los del `.claude/sielay-link.json` (ver «Rol y dueño») |
 | `SIELAY_LINK_QUIET_MAX_MIN=…` | Minutos máximos de esa espera; 10 por omisión |
@@ -107,6 +107,14 @@ Para que el modelo las use sin preguntarte cada vez, agrégalas a `permissions.a
 ```json
 { "permissions": { "allow": ["mcp__sielay-link__link_send", "mcp__sielay-link__link_reply", "mcp__sielay-link__link_peers", "mcp__sielay-link__link_read", "mcp__sielay-link__link_build_stage", "mcp__sielay-link__link_watch"] } }
 ```
+
+## Novedades de la 1.24.0
+
+- **Un `link_send` sin encabezado ya no se niega:** con `SIELAY_LINK_SEND_HEADERS` puesta, un mensaje cuya primera línea no vacía no empieza con un encabezado sale con `MENSAJE` en una línea nueva arriba, y `link_send` agrega a su respuesta una línea que lo dice. Antes se negaba el envío entero (177 rechazos en 14 días). El neutro no es `AVANCE`, que no se contesta y puede no despertar, ni `DECISIÓN`: un encabezado que pone el plugin nunca registra una decisión ni da una autorización. La cita con id y el `aut#N` siguen igual.
+- **`ENCARGO` es encabezado válido** siempre que la variable esté puesta, sin cambiar el `env` de cada máquina, porque quien encarga primero no tiene número.
+- **El `#k` es opcional:** `DUDA ¿merge?` y `ENCARGO` pasan sin aviso. `DECISIÓN` sin número pasa con un aviso: el número lo da el coordinador y nadie lo inventa.
+- **La descripción de `link_send`** dice los encabezados y que no autorizan, así que el modelo los lee antes de escribir. `link_reply` sigue sin pedir encabezado.
+- **Para tomarla:** `claude plugin update sielay-link@sielay` y `/reload-plugins` en cada sesión abierta (o reiniciarla), cuando el marketplace quede fijado al tag `sielay-link-v1.24.0`.
 
 ## Novedades de la 1.23.0
 
