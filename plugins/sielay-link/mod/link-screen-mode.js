@@ -24,8 +24,9 @@ export function screenMode(screen) {
   const [top, bottom] = rules.slice(-2)
   // What sits under the box is painted by Claude Code; above it is conversation, which a peer can write.
   if (bottom === undefined || !PROMPT.test(lines[top + 1] ?? '')) return undefined
-  const below = lines.slice(bottom + 1).filter(l => l.includes('⏵⏵'))
-  const mode = below.length === 1 ? FOOTER.exec(below[0])?.[1] : undefined
+  // The footer closes the screen: text after it (a shell prompt) means the box was left by a process that died.
+  const below = lines.slice(bottom + 1).filter(l => l !== '')
+  const mode = below.filter(l => l.includes('⏵⏵')).length === 1 ? FOOTER.exec(below[below.length - 1])?.[1] : undefined
   if (!mode) return undefined
   return mode === 'auto mode' ? 'auto' : 'bypassPermissions'
 }

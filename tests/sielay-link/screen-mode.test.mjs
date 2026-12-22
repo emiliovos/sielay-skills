@@ -26,6 +26,7 @@ test('any doubt confirms nothing', () => {
     undefined, '', BYPASS,
     screen('  ⏵⏵ accept edits on (shift+tab to cycle)'), screen('  ⏸ plan mode on (shift+tab to cycle)'), screen('  ? for shortcuts'),
     screen('  ⏵⏵ bypass permissions only (shift+tab to cycle)'), screen(`x ${BYPASS}`), screen(`${BYPASS}\n${AUTO}`),
+    screen(`${BYPASS}\n$ claude`), // the box a dead process left behind
     screen('', { above: `${BYPASS}\n${AUTO}` }), // quoted in the conversation
     screen('', { typed: `❯ hola\n${BYPASS}` }), // typed in the box
     [RULE, ' Do you want to proceed?', ' ❯ 1. Yes', ' Esc to cancel'].join('\n'), // a dialog
@@ -66,7 +67,7 @@ test('readMode: the screen confirms a launch in auto, idle and marked as such', 
 
 test('readMode: no adapter, no pane or an unclear screen leave the reading not fresh; a fresh one reads no screen', async () => {
   const $ = engine({ samples: LAUNCHED })
-  for (const r of [await readMode($), await readMode($, shows(undefined)), await readMode($, shows('hola')), await readMode(engine({ samples: LAUNCHED, pane: undefined }), shows(screen(AUTO)))]) {
+  for (const r of [await readMode($), await readMode($, shows(undefined)), await readMode($, shows('hola')), await readMode(engine({ samples: LAUNCHED, pane: '' }), shows(screen(AUTO)))]) {
     assert.equal(r.fresh, false)
     assert.equal(r.source, undefined)
   }
