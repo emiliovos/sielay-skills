@@ -63,10 +63,24 @@ test('link_send: validated body with a client_msg_id; the conversation is rememb
   assert.deepEqual(remembered, [['c1', 'ana/laptop/api']])
 })
 
-test('link_send: a held message says it waits for an admin', async () => {
+test('link_send: a held message says where an admin releases it and when the hub drops it', async () => {
+  const now = Date.UTC(2026, 11, 22, 17, 5)
+  const at = new Date(now + 24 * 3600 * 1000)
+  const hhmm = `${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')}`
+  const { d } = deps({ client: { origin: 'https://hub.example', send: async () => ({ id: 'm', conversation_id: 'c', turn: 1, turns_left: 9, gate: 'held', status: 'queued' }) } })
+  const r = await runLinkTool('link_send', { to: 'a/b/c', text: 'x' }, { ...d, now: () => now })
+  assert.equal(r.result, `Retenido para a/b/c · turno 1 de 10 · espera que un admin lo libere en https://hub.example/pendientes; si nadie lo libera, vence mañana a las ${hhmm}\nconv=c`)
+  const many = await runLinkTool('link_send', { to: ['a/b/c'], text: 'x' }, {
+    ...d, now: () => now,
+    client: { origin: 'https://hub.example', send: async () => ({ results: [{ ok: true, to: 'a/b/c', conversation_id: 'c', gate: 'held' }] }) },
+  })
+  assert.match(many.result, new RegExp(`hub\\.example/pendientes; si nadie lo libera, vence mañana a las ${hhmm}`))
+})
+
+test('link_send: a held message without clock or origin still names /pendientes and the 24 h', async () => {
   const { d } = deps({ client: { send: async () => ({ id: 'm', conversation_id: 'c', turn: 1, turns_left: 9, gate: 'held', status: 'queued' }) } })
-  const r = await runLinkTool('link_send', { to: 'a/b/c', text: 'x' }, d)
-  assert.equal(r.result, 'Retenido para a/b/c · turno 1 de 10 · espera que un admin lo libere\nconv=c')
+  const r = await runLinkTool('link_send', { to: 'a/b/c', text: 'x' }, { ...d, now: () => NaN })
+  assert.match(r.result, /lo libere en \/pendientes; si nadie lo libera, vence en 24 h/)
 })
 
 test('link_send: a message that goes to the strip says a person has to accept it', async () => {
@@ -408,4 +422,11 @@ test('link_close: a bad successor is refused before the hub; an old hub without 
   const off = deps({ client: { closeSession: async () => { throw new HubError('paused', 'hub paused', { status: 503 }) } } }).d
   assert.match((await runLinkTool('link_close', {}, off)).deny, /apagado/)
   assert.match((await runLinkTool('link_close', {}, deps().d)).deny, /no sabe cerrar/)
+})
+
+test('link_send a varios: un destino peer_send_only dice el motivo del hub', async () => {
+  const REASON = 'Esa sesión solo envía (es un script sin buzón); no le contestes.'
+  const { d } = deps({ client: { send: async () => ({ results: [{ to: 'a/b/c', ok: false, status: 409, code: 'peer_send_only', message: 'Motivo nuevo del hub.' }, { to: 'a/b/d', ok: false, status: 409, code: 'peer_send_only' }] }) } })
+  const r = await runLinkTool('link_send', { to: ['a/b/c', 'a/b/d'], text: 'x' }, d)
+  assert.equal(r.result, `No enviado a a/b/c: Motivo nuevo del hub.\nNo enviado a a/b/d: ${REASON}`)
 })

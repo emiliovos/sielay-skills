@@ -10,6 +10,7 @@
 // - 503 pauses, 401 stops, 429 backs off: the caller reads `HubError.kind`.
 
 import { ADDRESS } from './link-tool-address.js'
+import { hubReason } from './link-tool-messages.js'
 
 export const ALLOWED_HUB_ORIGINS = Object.freeze(['https://sielay.cloud', 'https://sielay.vostec.mx'])
 export const DEFAULT_HUB_URL = 'https://sielay.cloud'
@@ -20,7 +21,7 @@ export class HubError extends Error {
   /**
    * @param {HubErrorKind} kind
    * @param {string} message
-   * @param {{ status?: number, code?: string, field?: string, scope?: string, retryAfterMs?: number, closedBy?: string, closedReason?: string, successor?: string, owner?: string }} [extra]
+   * @param {{ status?: number, code?: string, field?: string, scope?: string, retryAfterMs?: number, closedBy?: string, closedReason?: string, successor?: string, owner?: string, hubMessage?: string }} [extra]
    */
   constructor(kind, message, extra = {}) {
     super(message)
@@ -38,6 +39,8 @@ export class HubError extends Error {
     /** A 409 peer_closed: the address to pass the work to, and who answers for the closed session. */
     this.successor = extra.successor
     this.owner = extra.owner
+    /** The reason the hub gave in words (`message`), one line; describeHubError shows it. */
+    this.hubMessage = extra.hubMessage
   }
 }
 
@@ -150,7 +153,8 @@ export function createHubClient($, { hubUrl, token }) {
     const closedReason = typeof data?.closed_reason === 'string' ? data.closed_reason.slice(0, 16) : undefined
     const successor = typeof data?.successor === 'string' && ADDRESS.test(data.successor) ? data.successor : undefined
     const owner = typeof data?.owner === 'string' ? data.owner.slice(0, 80) : undefined
-    throw new HubError('http', `hub answered ${res.status}${code ? ` ${code}` : ''}`, { status: res.status, code, field, scope, closedBy, closedReason, successor, owner })
+    const hubMessage = hubReason(data?.message)
+    throw new HubError('http', `hub answered ${res.status}${code ? ` ${code}` : ''}`, { status: res.status, code, field, scope, closedBy, closedReason, successor, owner, hubMessage })
   }
 
   return {

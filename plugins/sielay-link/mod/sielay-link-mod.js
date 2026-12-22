@@ -64,6 +64,7 @@ async function callTool($, rt, name, input) {
       await $.state.set(CONVERSATIONS, { ...value, [id]: address })
     },
     newId: () => crypto.randomUUID(),
+    now: () => $.clock.now(),
     selfAddress: async () => (await $.state.get(STATUS)).value?.address,
     notePrefix: prefix => void (rt.addressPrefix = prefix),
     sendHeaders: await $.env.get('SIELAY_LINK_SEND_HEADERS'),
