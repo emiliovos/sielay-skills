@@ -37,7 +37,7 @@ import { seqOf } from './link-threads.js'
  * @param {{
  *   store: StoreLike,
  *   adapter: { inject: (text: string) => Promise<unknown> },
- *   readMode: () => Promise<{ mode: string, fresh: boolean }>,
+ *   readMode: () => Promise<{ mode: string, fresh: boolean, source?: string }>,
  *   onStrip: (items: Delivery[]) => Promise<void>,
  *   onConversation?: (d: Delivery) => Promise<void>,
  *   onInbound?: (d: Delivery, opts: { last: boolean }) => Promise<unknown>,
@@ -108,7 +108,7 @@ export function createInboundHandler({ store, adapter, readMode, onStrip, onConv
     await adapter.inject(frameInbound(d, { self: selfAddress }))
   }
 
-  const held = createHeldQueue({ readHeld, writeHeld, quietRule, isBusy, now, log, inject, mayRun: async delivery => shouldInject({ delivery, mode: await readMode() }) })
+  const held = createHeldQueue({ readHeld, writeHeld, quietRule, isBusy, now, log, inject, mayRun: async delivery => shouldInject({ delivery, mode: await readMode(), self: selfAddress }) })
 
   return {
     currentStrip,
@@ -164,7 +164,7 @@ export function createInboundHandler({ store, adapter, readMode, onStrip, onConv
         }
         /** @type {'injected'|'shown'} */
         let outcome = 'shown'
-        if (shouldInject({ delivery: d, mode: await readMode() })) {
+        if (shouldInject({ delivery: d, mode: await readMode(), self: selfAddress })) {
           try {
             if (!isBusy() && isQuiet(d.body, await quietRule())) {
               await held.add(instanceId, d)

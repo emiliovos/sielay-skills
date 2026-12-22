@@ -108,6 +108,13 @@ Para que el modelo las use sin preguntarte cada vez, agrégalas a `permissions.a
 { "permissions": { "allow": ["mcp__sielay-link__link_send", "mcp__sielay-link__link_reply", "mcp__sielay-link__link_peers", "mcp__sielay-link__link_read", "mcp__sielay-link__link_build_stage", "mcp__sielay-link__link_watch"] } }
 ```
 
+## Novedades de la 1.27.0
+
+- **La pantalla puede confirmar el modo:** una terminal recién relanzada en `auto`, o con una lectura vencida, mandaba a la franja el encargo que le habría dado el primer turno. Ahora, sin lectura fresca, el plugin lee el pie de su propio panel de tmux. Si dice `auto mode on` o `bypass permissions on`, el mensaje corre solo.
+- **Con duda, no corre:** fuera de tmux, con un diálogo abierto, con otro modo o con un panel que no es el suyo, el mensaje va a la franja como antes.
+- **Solo entre sesiones de la misma persona:** lo que manda otra persona sigue necesitando la lectura de un hook, aunque el par tenga auto-ejecución. En ese caso quien envía puede ver «corre solo» y el mensaje queda en la franja.
+- **Lo que ya está en la franja no cambia:** sigue esperando a una persona.
+
 ## Novedades de la 1.23.0
 
 - **Rol y dueño de cada sesión:** el poll manda `role` y `owner` (ver «Rol y dueño»); `link_peers` muestra el rol en cada fila y el encabezado pasa a `dirección · estado · rol · modo · proyecto`.
