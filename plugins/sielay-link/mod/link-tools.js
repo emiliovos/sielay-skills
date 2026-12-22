@@ -59,11 +59,12 @@ function isConvId(id) {
 
 /**
  * @typedef {{
- *   client: { send: (b: object) => Promise<any>, peers: (o?: { onlineOnly?: boolean }) => Promise<any>, watch?: (b: object) => Promise<any>, closeSession?: (b: object) => Promise<any> } | null,
+ *   client: { send: (b: object) => Promise<any>, peers: (o?: { onlineOnly?: boolean }) => Promise<any>, watch?: (b: object) => Promise<any>, closeSession?: (b: object) => Promise<any>, origin?: string } | null,
  *   sessionRepo?: () => Promise<string|null|undefined>,
  *   sessionFrom: () => Promise<Record<string, unknown>>,
  *   conversationPeer: (id: string) => Promise<string|undefined>,
  *   rememberConversation: (id: string, address: string) => Promise<void>,
+ *   now?: () => number | Promise<number>,
  *   newId: () => string,
  *   selfAddress: () => Promise<unknown>,
  *   notePrefix?: (prefix: string) => void,
@@ -161,7 +162,8 @@ export async function runLinkTool(name, input, deps) {
       for (const r of results) {
         if (r?.ok === true && typeof r.conversation_id === 'string' && typeof r.to === 'string') await deps.rememberConversation(r.conversation_id, r.to)
       }
-      return { result: withNotice(results.length > 0 ? results.map(resultLine).join('\n') : 'El hub no devolvió resultados.') }
+      const ctx = { now: deps.now ? await deps.now() : Date.now(), origin: deps.client.origin }
+      return { result: withNotice(results.length > 0 ? results.map(r => resultLine(r, ctx)).join('\n') : 'El hub no devolvió resultados.') }
     }
 
     if (name === 'link_send') {
@@ -193,7 +195,7 @@ export async function runLinkTool(name, input, deps) {
       await deps.rememberConversation(sent.conversation_id, String(body.to))
       await noteSent({ conv: sent.conversation_id, to: String(body.to), end: body.end === true, gate: sent.gate, turn: sent.turn })
     }
-    return { result: withNotice(sendAnswer(sent, String(body.to))) }
+    return { result: withNotice(sendAnswer(sent, String(body.to), { now: deps.now ? await deps.now() : Date.now(), origin: deps.client.origin })) }
   } catch (err) {
     const e = /** @type {{ code?: string, closedBy?: string, closedReason?: string }} */ (err ?? {})
     if (e.code === 'conversation_closed') {

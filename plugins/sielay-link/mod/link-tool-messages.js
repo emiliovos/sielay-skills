@@ -4,6 +4,7 @@
 
 import { ADDRESS } from './link-tool-address.js'
 import { neutralizeBody } from './link-inbound-framing.js'
+import { hhmm } from './link-threads.js'
 
 /** @type {Record<string, string>} */
 export const CODE_MESSAGES = {
@@ -16,7 +17,36 @@ export const CODE_MESSAGES = {
   too_large: 'El mensaje pasa de 16 KB. Resúmelo o divídelo.',
   invalid: 'El hub rechazó el mensaje por formato inválido.',
   forbidden: 'Solo una sesión de una persona admin puede vigilar ramas con link_watch.',
+  peer_send_only: 'Esa sesión solo envía (es un script sin buzón); no le contestes.',
   too_many_sessions: 'Esta máquina llegó a su tope de sesiones: 16 en línea a la vez, o más de 200 sesiones nuevas en 7 días. Cierra una, reusa una sesión (mismo nombre y carpeta), o pide a un admin que revise.',
+}
+
+/** The hub rejects a held message nobody released within this long (HELD_TTL_MS in the hub's link-sweeper-maintenance-queries.js). */
+export const HELD_TTL_MS = 24 * 3600 * 1000
+
+/**
+ * The reason a hub refusal gives in words (`message`), as one neutral line, or undefined.
+ * @param {unknown} v
+ * @returns {string | undefined}
+ */
+export function hubReason(v) {
+  if (typeof v !== 'string') return undefined
+  const line = neutralizeBody(v).replace(/\s+/g, ' ').trim().slice(0, 300)
+  return line || undefined
+}
+
+/** @typedef {{ now?: number, origin?: string }} SendContext when the send went out, and the hub's origin */
+
+/**
+ * Where a held message is released and when the hub drops it. The hub's answer carries no created_at,
+ * so the 24 h count from the send: minutes off at most.
+ * @param {SendContext} ctx
+ * @returns {string}
+ */
+function heldNote({ now, origin }) {
+  const where = typeof origin === 'string' && /^https?:\/\/[^\s/]+$/.test(origin) ? `${origin}/pendientes` : '/pendientes'
+  const until = typeof now === 'number' && Number.isFinite(now) ? hhmm(now + HELD_TTL_MS) : ''
+  return `espera que un admin lo libere en ${where}; si nadie lo libera, vence ${until ? `mañana a las ${until}` : 'en 24 h'}`
 }
 
 /** Where a 409 link_paused says sielay-link is off (`scope`). */
@@ -32,7 +62,7 @@ const PAUSE_SCOPES = Object.freeze({
  * @returns {string}
  */
 export function describeHubError(err) {
-  const e = /** @type {{ kind?: string, code?: string, field?: string, scope?: string, message?: string, successor?: string, owner?: string }} */ (err ?? {})
+  const e = /** @type {{ kind?: string, code?: string, field?: string, scope?: string, message?: string, successor?: string, owner?: string, hubMessage?: string }} */ (err ?? {})
   if (e.code === 'peer_closed') return closedPeerNote(e)
   if (e.code === 'link_paused') {
     // own keys only: a scope like "toString" never reaches Object.prototype
@@ -43,6 +73,8 @@ export function describeHubError(err) {
     return 'Esa conversación no es de esta sesión (el hub te ve como otra). Contesta con link_send a la dirección de la otra sesión, sin conversation.'
   }
   if (e.code === 'invalid' && e.field) return `El hub rechazó el campo ${e.field} por formato inválido.`
+  // The hub's own words win over the plugin's copy: a hub newer than the plugin explains codes it does not know.
+  if (e.kind === 'http' && e.hubMessage) return e.hubMessage
   const known = e.code ? CODE_MESSAGES[e.code] : undefined
   if (known) return known
   if (e.kind === 'paused') return 'sielay-link está apagado en el hub ahora mismo.'
@@ -127,12 +159,13 @@ export function unknownConversation(id) {
  * The first line of a send's answer: where it went, which turn of how many,
  * and what happens next (it runs by itself, waits for a person, or is held; an unknown gate claims nothing).
  * @param {{ gate?: string, turn?: unknown, turns_left?: unknown, forecast?: { gate?: unknown, reason?: unknown, mode_age_s?: unknown } }} sent @param {string} to the destination address
+ * @param {SendContext} [ctx]
  * @returns {string}
  */
-export function sentLine(sent, to) {
+export function sentLine(sent, to, ctx = {}) {
   const { turn, turns_left: left } = sent
   const turns = Number.isInteger(turn) && Number.isInteger(left) ? ` · turno ${turn} de ${Number(turn) + Number(left)}` : ''
-  if (sent.gate === 'held') return `Retenido para ${to}${turns} · espera que un admin lo libere`
+  if (sent.gate === 'held') return `Retenido para ${to}${turns} · ${heldNote(ctx)}`
   if (sent.gate === 'auto' && sent.forecast?.gate === 'strip') return `Va a la franja de ${to}${turns}${stripReason(sent.forecast)} · espera que una persona lo acepte`
   if (sent.gate === 'auto') return `Enviado a ${to}${turns} · corre solo`
   if (sent.gate === 'strip') return `En la franja de ${to}${turns} · espera que una persona lo acepte`
@@ -143,25 +176,27 @@ export function sentLine(sent, to) {
  * The model's answer to one send: the short line and the conversation id in
  * full on the next one (a reply needs it).
  * @param {{ gate?: string, turn?: unknown, turns_left?: unknown, conversation_id?: unknown }} sent @param {string} to
+ * @param {SendContext} [ctx]
  * @returns {string}
  */
-export function sendAnswer(sent, to) {
+export function sendAnswer(sent, to, ctx = {}) {
   const conv = typeof sent.conversation_id === 'string' ? `\nconv=${sent.conversation_id}` : ''
-  return `${sentLine(sent, to)}${conv}`
+  return `${sentLine(sent, to, ctx)}${conv}`
 }
 
 /**
  * One line per recipient of a multi-send: sent (with its conv), already ended,
  * or refused in the same words as a single send.
  * @param {Record<string, any>} r
+ * @param {SendContext} [ctx]
  * @returns {string}
  */
-export function resultLine(r) {
+export function resultLine(r, ctx = {}) {
   const to = String(r?.to ?? '?')
-  if (r?.ok === true) return `${sentLine(r, to)}${typeof r.conversation_id === 'string' ? ` · conv=${r.conversation_id}` : ''}`
+  if (r?.ok === true) return `${sentLine(r, to, ctx)}${typeof r.conversation_id === 'string' ? ` · conv=${r.conversation_id}` : ''}`
   const why = r?.code === 'conversation_closed'
     ? closedConversationNote({ closedBy: r.closed_by, closedReason: r.closed_reason }).split('\n')[0]
-    : describeHubError({ kind: 'http', code: r?.code, field: r?.field, scope: r?.scope, successor: r?.successor, owner: r?.owner, message: `hub answered ${r?.status ?? '?'}` })
+    : describeHubError({ kind: 'http', code: r?.code, field: r?.field, scope: r?.scope, successor: r?.successor, owner: r?.owner, hubMessage: hubReason(r?.message), message: `hub answered ${r?.status ?? '?'}` })
   return `No enviado a ${to}: ${why}`
 }
 

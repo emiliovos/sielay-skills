@@ -108,6 +108,12 @@ Para que el modelo las use sin preguntarte cada vez, agrégalas a `permissions.a
 { "permissions": { "allow": ["mcp__sielay-link__link_send", "mcp__sielay-link__link_reply", "mcp__sielay-link__link_peers", "mcp__sielay-link__link_read", "mcp__sielay-link__link_build_stage", "mcp__sielay-link__link_watch"] } }
 ```
 
+## Novedades de la 1.26.0
+
+- **La sesión ve el motivo que da el hub:** cuando un rechazo trae `message`, `link_send` y `link_reply` lo muestran en una línea, sin marcas que parezcan del plugin y con un máximo de 300 caracteres. Antes el cliente lo descartaba, y `peer_send_only` («Esa sesión solo envía…») salía como «hub answered 409 peer_send_only» (32 veces en 14 días). Si un hub viejo no lo manda, el plugin usa su propia copia. Solo cambia el texto: el hub sigue decidiendo quién puede mandar qué.
+- **Un retenido dice dónde y hasta cuándo:** «espera que un admin lo libere en `<hub>/pendientes`; si nadie lo libera, vence mañana a las HH:MM». El hub rechaza un retenido a las 24 h, y la hora se cuenta desde el envío.
+- **Para tomarla:** `claude plugin update sielay-link@sielay` y `/reload-plugins`, cuando el `ref` del marketplace apunte a esta versión.
+
 ## Novedades de la 1.25.0
 
 - **`link_reply` retoma tras un `/clear`:** acepta `to`, la dirección de quien escribió. El `/clear` vacía el estado de la sesión, y con él a quién pertenece cada conversación, así que `link_reply` respondía «No conozco esa conversación» aunque el id estuviera completo. Con `to` sale igual que `link_send` con `to` y `conversation`: el hub sigue decidiendo y niega una conversación que no sea entre esta sesión y esa dirección.
