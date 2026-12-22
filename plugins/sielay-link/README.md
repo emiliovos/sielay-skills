@@ -112,8 +112,9 @@ Para que el modelo las use sin preguntarte cada vez, agrégalas a `permissions.a
 ## Novedades de la 1.27.0
 
 - **La pantalla puede confirmar el modo (apagado por defecto; se enciende con `SIELAY_LINK_SCREEN_MODE=1`):** una terminal recién relanzada en `auto`, o con una lectura vencida, mandaba a la franja el encargo que le habría dado el primer turno. Encendido, sin lectura fresca, el plugin lee el pie de su propio panel de tmux. Si dice `auto mode on` o `bypass permissions on`, el mensaje corre solo.
-- **Con duda, no corre:** fuera de tmux, con un diálogo abierto, con otro modo o con un panel que no es el suyo, el mensaje va a la franja como antes.
-- **Solo entre sesiones de la misma persona:** lo que manda otra persona sigue necesitando la lectura de un hook, aunque el par tenga auto-ejecución. En ese caso quien envía puede ver «corre solo» y el mensaje queda en la franja.
+- **Antes de encenderlo, el hub debe estar al día:** requiere desplegados https://github.com/vostec-mx/sielay/pull/1450 (sin él, un mensaje de otra persona que la pantalla no puede soltar se pierde: el hub lo da por mostrado y no deja aceptarlo) y https://github.com/vostec-mx/sielay/pull/1451 (el hub dice si quien envía es la misma persona; si no lo dice, nada corre por la pantalla).
+- **Con duda, no corre:** fuera de tmux, con texto ajeno en el pie, con un diálogo abierto, con otro modo o con un panel que no es el suyo, el mensaje va a la franja como antes.
+- **Solo entre sesiones de la misma persona:** lo que manda otra persona sigue necesitando la lectura de un hook, aunque el par tenga auto-ejecución. Quien envía puede ver «corre solo» aunque el mensaje espere a una persona.
 - **Lo que ya está en la franja no cambia:** sigue esperando a una persona.
 
 ## Novedades de la 1.23.0

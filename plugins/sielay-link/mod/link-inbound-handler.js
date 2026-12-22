@@ -108,7 +108,7 @@ export function createInboundHandler({ store, adapter, readMode, onStrip, onConv
     await adapter.inject(frameInbound(d, { self: selfAddress }))
   }
 
-  const held = createHeldQueue({ readHeld, writeHeld, quietRule, isBusy, now, log, inject, mayRun: async delivery => shouldInject({ delivery, mode: await readMode(), self: selfAddress }) })
+  const held = createHeldQueue({ readHeld, writeHeld, quietRule, isBusy, now, log, inject, mayRun: async delivery => shouldInject({ delivery, mode: await readMode() }) })
 
   return {
     currentStrip,
@@ -164,7 +164,7 @@ export function createInboundHandler({ store, adapter, readMode, onStrip, onConv
         }
         /** @type {'injected'|'shown'} */
         let outcome = 'shown'
-        if (shouldInject({ delivery: d, mode: await readMode(), self: selfAddress })) {
+        if (shouldInject({ delivery: d, mode: await readMode() })) {
           try {
             if (!isBusy() && isQuiet(d.body, await quietRule())) {
               await held.add(instanceId, d)

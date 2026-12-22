@@ -63,10 +63,21 @@ test('a quiet message to an idle session is acked without opening a turn, and go
 test('held with the mode seen on screen: a message of the same person still goes in at the next turn', async () => {
   const s = session()
   s.mode = { ...s.mode, source: 'screen' }
-  await s.h.handlePoll('inst', { session: { address: 'a/x/y' }, messages: [message('m1', 'AVANCE uno')] })
+  await s.poll(message('m1', 'AVANCE uno', { from: { address: 'a/b/c', same_person: true } }))
   assert.equal(s.injected.length, 0)
   await s.h.onTurnStart()
   assert.ok(s.has('AVANCE uno'))
+})
+
+test('held under a hook reading: seen on screen at the next turn, a message of another person keeps waiting', async () => {
+  const s = session()
+  await s.poll(message('m1', 'AVANCE uno', { from: { address: 'b/b/c', same_person: false } }))
+  s.mode = { ...s.mode, source: 'screen' }
+  await s.h.onTurnStart()
+  assert.equal(s.injected.length, 0)
+  delete s.mode.source
+  await s.h.onTurnStart()
+  assert.ok(s.has('AVANCE uno'), 'not lost: it goes in with the next hook reading')
 })
 
 test('nothing waits past the limit, and the limit brings everything held', async () => {

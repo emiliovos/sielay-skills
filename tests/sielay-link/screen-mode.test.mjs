@@ -2,7 +2,7 @@
 // terminal, and then only for messages of the same person.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { sameOwner, screenMode } from '../../plugins/sielay-link/mod/link-screen-mode.js'
+import { screenMode } from '../../plugins/sielay-link/mod/link-screen-mode.js'
 import { shouldInject } from '../../plugins/sielay-link/mod/link-run-gate.js'
 import { readMode } from '../../plugins/sielay-link/mod/link-session-payload.js'
 import { createDeliveryAdapter } from '../../plugins/sielay-link/mod/link-delivery-adapter.js'
@@ -18,6 +18,8 @@ test('the footer under the input box confirms auto and bypass, in each of its fo
   assert.equal(screenMode(screen(BYPASS)), 'bypassPermissions')
   assert.equal(screenMode(screen('  ⏵⏵ bypass permissions on · 1 shell · ↓ to manage')), 'bypassPermissions')
   assert.equal(screenMode(screen(AUTO)), 'auto')
+  assert.equal(screenMode(screen('  ⏵⏵ bypass permissions on')), 'bypassPermissions', 'the mode alone')
+  assert.equal(screenMode(screen(`  ⏵⏵ auto mode on${' '.repeat(49)}/rc`)), 'auto', 'the remote-control mark on the same line')
   const agents = `${' '.repeat(75)}/rc\n\n  ● main\n  ◯ code-reviewer  Revisar el cambio      4s · ↓ 16.6k tokens`
   assert.equal(screenMode(screen(`${BYPASS} · esc to interrupt · ↓ to man…\n${agents}`)), 'bypassPermissions')
   assert.equal(screenMode(screen(AUTO, { typed: '❯ una línea\n  y otra' })), 'auto')
@@ -29,6 +31,8 @@ test('any doubt confirms nothing', () => {
     screen('  ⏵⏵ accept edits on (shift+tab to cycle)'), screen('  ⏸ plan mode on (shift+tab to cycle)'), screen('  ? for shortcuts'),
     screen('  ⏵⏵ bypass permissions only (shift+tab to cycle)'), screen(`x ${BYPASS}`), screen(`${BYPASS}\n${AUTO}`),
     screen('  ⏵⏵ bypass permissions on (0 done, 1 pending)'), // a task name painted by the status line
+    screen('  ⏵⏵ bypass permissions on · tarea (0 done, 1 pending)'), screen('  ⏵⏵ auto mode on · 1 shell · tarea'),
+    screen('  ⏵⏵ auto mode on · esc to interrupt (0 done, 1 pending)'), screen('  ⏵⏵ auto mode on · tarea…'), screen('  ⏵⏵ auto mode on (shift+tab'),
     screen(`${BYPASS}\n  ● main\n$ claude`), screen(`${BYPASS}\n  ● main ${AUTO}`), screen(`${BYPASS}\n  otro texto`),
     screen(`${BYPASS}\n$ claude`), // the box a dead process left behind
     screen('', { above: `${BYPASS}\n${AUTO}` }), // quoted in the conversation
@@ -38,22 +42,15 @@ test('any doubt confirms nothing', () => {
   ]) assert.equal(screenMode(s), undefined, String(s))
 })
 
-test('same owner only with two well-formed addresses of one person', () => {
-  assert.equal(sameOwner('ana/uno/a', 'ana/dos/b'), true)
-  assert.equal(sameOwner('ana/uno/a', 'luis/uno/a'), false)
-  assert.equal(sameOwner('Ana/uno/a', 'ana/dos/b'), false, 'the hub gives addresses in lower case; another form is not trusted')
-  for (const bad of [undefined, null, '', 'ana', 'ana/uno']) assert.equal(sameOwner(bad, bad), false)
-})
-
-test('the run gate: a mode seen on screen runs the same person only; a hook reading is as before', () => {
-  const delivery = { run: 1, gate: 'auto', from: { address: 'luis/uno/a' } }
+test('the run gate: a mode seen on screen runs only what the hub marks as the same person; a hook reading is as before', () => {
+  const from = same_person => ({ run: 1, gate: 'auto', from: { address: 'luis/uno/a', same_person } })
   const seen = { mode: 'auto', fresh: true, source: 'screen' }
-  assert.equal(shouldInject({ delivery, mode: seen, self: 'luis/dos/b' }), true)
-  assert.equal(shouldInject({ delivery, mode: seen, self: 'ana/dos/b' }), false)
-  assert.equal(shouldInject({ delivery, mode: seen }), false)
-  assert.equal(shouldInject({ delivery: { ...delivery, run: 0 }, mode: seen, self: 'luis/dos/b' }), false)
-  assert.equal(shouldInject({ delivery, mode: { mode: 'auto', fresh: true }, self: 'ana/dos/b' }), true)
-  assert.equal(shouldInject({ delivery: { ...delivery, gate: 'accepted' }, mode: seen, self: 'ana/dos/b' }), true)
+  assert.equal(shouldInject({ delivery: from(true), mode: seen }), true)
+  for (const said of [false, undefined, null, 1, 'true']) assert.equal(shouldInject({ delivery: from(said), mode: seen }), false, String(said))
+  assert.equal(shouldInject({ delivery: { run: 1, gate: 'auto' }, mode: seen }), false, 'no sender')
+  assert.equal(shouldInject({ delivery: { ...from(true), run: 0 }, mode: seen }), false)
+  assert.equal(shouldInject({ delivery: from(false), mode: { mode: 'auto', fresh: true } }), true)
+  assert.equal(shouldInject({ delivery: { ...from(false), gate: 'accepted' }, mode: seen }), true)
 })
 
 const engine = ({ samples = [], lastStopAt = 1_000, pane = '%4' } = {}) => ({
@@ -125,9 +122,9 @@ test('one poll: the same person runs, another person waits in the strip', async 
     readMode: async () => ({ mode: 'auto', fresh: true, source: 'screen' }),
     onStrip: async items => void (strip = items),
   })
-  const msg = (id, address) => ({ id, conversation_id: `c-${id}`, turn: 1, max_turns: 10, from: { address }, body: 'hola', run: 1, gate: 'auto' })
-  const acks = await h.handlePoll('inst', { session: { address: 'ana/dos/b' }, messages: [msg('m1', 'ana/uno/a'), msg('m2', 'luis/uno/a')], strip: [] })
-  assert.deepEqual(acks, [{ id: 'm1', outcome: 'injected' }, { id: 'm2', outcome: 'shown' }])
+  const msg = (id, address, same_person) => ({ id, conversation_id: `c-${id}`, turn: 1, max_turns: 10, from: { address, same_person }, body: 'hola', run: 1, gate: 'auto' })
+  const acks = await h.handlePoll('inst', { session: { address: 'ana/dos/b' }, messages: [msg('m1', 'ana/uno/a', true), msg('m2', 'luis/uno/a', false), msg('m3', 'ana/uno/a')], strip: [] })
+  assert.deepEqual(acks, [{ id: 'm1', outcome: 'injected' }, { id: 'm2', outcome: 'shown' }, { id: 'm3', outcome: 'shown' }])
   assert.equal(injected.length, 1)
-  assert.deepEqual(strip.map(d => d.id), ['m2'])
+  assert.deepEqual(strip.map(d => d.id), ['m2', 'm3'], 'm3: a hub that does not say whose it is')
 })

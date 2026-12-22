@@ -15,18 +15,18 @@
 // mode; the dedupe by id keeps it from running twice.
 
 import { isAutoRunMode } from './link-mode-freshness.js'
-import { sameOwner } from './link-screen-mode.js'
 
 /**
  * A mode confirmed only by the terminal (`source: 'screen'`) runs messages of
- * this session's own person, never another person's.
- * @param {{ delivery: { run?: unknown, gate?: unknown, from?: { address?: unknown } | null }, mode: { mode?: unknown, fresh?: unknown, source?: unknown }, self?: unknown }} input
+ * this session's own person, never another person's. The hub says so by account
+ * (`from.same_person`); a hub that does not say it runs nothing this way.
+ * @param {{ delivery: { run?: unknown, gate?: unknown, from?: { same_person?: unknown } | null }, mode: { mode?: unknown, fresh?: unknown, source?: unknown } }} input
  * @returns {boolean}
  */
-export function shouldInject({ delivery, mode, self }) {
+export function shouldInject({ delivery, mode }) {
   if (delivery.run !== 1) return false
   if (delivery.gate === 'accepted') return true
-  if (mode.source === 'screen' && !sameOwner(delivery.from?.address, self)) return false
+  if (mode.source === 'screen' && delivery.from?.same_person !== true) return false
   return delivery.gate === 'auto' && isAutoRunMode(mode.mode) && mode.fresh === true
 }
 
