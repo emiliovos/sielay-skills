@@ -101,8 +101,9 @@ test('link_reply: goes to the conversation peer, with end', async () => {
 
 test('link_reply: an unknown conversation is denied', async () => {
   const { d } = deps({ client: { send: async () => assert.fail('no request') } })
-  const r = await runLinkTool('link_reply', { conversation: 'nope', text: 'x' }, d)
-  assert.match(r.deny, /link_send/)
+  const r = await runLinkTool('link_reply', { conversation: '00000000-0000-4000-8000-000000000000', text: 'x' }, d)
+  assert.match(r.deny, /to = la dirección.*link_send/)
+  assert.match((await runLinkTool('link_reply', { conversation: 'nope', text: 'x' }, d)).deny, /cortado/)
 })
 
 test('link_peers lists the hub answer with this session\'s own address from the last poll', async () => {

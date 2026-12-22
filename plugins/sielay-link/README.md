@@ -108,6 +108,12 @@ Para que el modelo las use sin preguntarte cada vez, agrégalas a `permissions.a
 { "permissions": { "allow": ["mcp__sielay-link__link_send", "mcp__sielay-link__link_reply", "mcp__sielay-link__link_peers", "mcp__sielay-link__link_read", "mcp__sielay-link__link_build_stage", "mcp__sielay-link__link_watch"] } }
 ```
 
+## Novedades de la 1.25.0
+
+- **`link_reply` retoma tras un `/clear`:** acepta `to`, la dirección de quien escribió. El `/clear` vacía el estado de la sesión, y con él a quién pertenece cada conversación, así que `link_reply` respondía «No conozco esa conversación» aunque el id estuviera completo. Con `to` sale igual que `link_send` con `to` y `conversation`: el hub sigue decidiendo y niega una conversación que no sea entre esta sesión y esa dirección.
+- **El aviso dice qué hacer:** sin `to`, pide repetir con la dirección (o usar `link_send`); con un id de menos de 36 caracteres, dice que parece cortado y cuántos trae.
+- **Para tomarla:** `claude plugin update sielay-link@sielay` y `/reload-plugins`, cuando el `ref` del marketplace apunte a esta versión.
+
 ## Novedades de la 1.24.0
 
 - **Un `link_send` sin encabezado ya no se niega:** con `SIELAY_LINK_SEND_HEADERS` puesta, un mensaje cuya primera línea no vacía no empieza con un encabezado sale con `MENSAJE` en una línea nueva arriba, y `link_send` agrega a su respuesta una línea que lo dice. Antes se negaba el envío entero (177 rechazos en 14 días). El neutro no es `AVANCE`, que no se contesta y puede no despertar, ni `DECISIÓN`: un encabezado que pone el plugin nunca registra una decisión ni da una autorización. La cita con id y el `aut#N` siguen igual.

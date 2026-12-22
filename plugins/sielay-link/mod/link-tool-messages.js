@@ -108,6 +108,21 @@ function stripReason(forecast) {
   return ''
 }
 
+// The hub's conversation ids are UUIDs: 36 characters. A shorter one was most likely cut when copied.
+const FULL_CONV_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+/**
+ * The refusal of a link_reply whose conversation this session does not hold, saying what to do.
+ * @param {string} id the conversation the model passed
+ * @returns {string}
+ */
+export function unknownConversation(id) {
+  if (!FULL_CONV_ID.test(id)) {
+    return `Ese id de conversación parece cortado (${id.length} caracteres; el completo tiene 36). Toma el conv= entero del encabezado del mensaje o de link_read y repite link_reply.`
+  }
+  return 'Esta sesión ya no tiene guardada esa conversación (pasa tras un /clear o un reinicio). Repite link_reply con to = la dirección de quien te escribió (persona/máquina/sesión; mira link_peers), o usa link_send con to y conversation. El hub comprueba que la conversación sea entre tú y esa dirección.'
+}
+
 /**
  * The first line of a send's answer: where it went, which turn of how many,
  * and what happens next (it runs by itself, waits for a person, or is held; an unknown gate claims nothing).

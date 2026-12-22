@@ -13,7 +13,7 @@ import { runReadTool } from './link-read-tool.js'
 import { LINK_TOOL_SPECS, MAX_RECIPIENTS } from './link-tool-specs.js'
 import { ownAddress, selfPrefixOf } from './link-discovery-context.js'
 import { ADDRESS } from './link-tool-address.js'
-import { CODE_MESSAGES, describeHubError, closedConversationNote, peersText, sendAnswer, resultLine } from './link-tool-messages.js'
+import { CODE_MESSAGES, describeHubError, unknownConversation, closedConversationNote, peersText, sendAnswer, resultLine } from './link-tool-messages.js'
 import { NEUTRAL_HEADER, parseSendHeaders, applySendHeader } from './link-send-headers.js'
 
 export { describeHubError, closedConversationNote, LINK_TOOL_SPECS }
@@ -172,8 +172,12 @@ export async function runLinkTool(name, input, deps) {
       if (input.conversation !== undefined) body.conversation_id = input.conversation
     } else {
       if (!isConvId(input.conversation)) return { deny: 'conversation no es un id válido.' }
-      const to = await deps.conversationPeer(input.conversation)
-      if (!to) return { deny: 'No conozco esa conversación en esta sesión. Usa link_send con la dirección (to) y conversation.' }
+      // A /clear empties $.state, and with it the conversation's peer: `to` lets the session answer again.
+      // The hub still decides: it refuses a conversation that is not between this session and `to`.
+      const given = input.to === undefined ? undefined : toAddress(input.to)
+      if (given !== undefined && !ADDRESS.test(given)) return { deny: 'La dirección debe ser persona/máquina/sesión (mira link_peers).' }
+      const to = given ?? (await deps.conversationPeer(input.conversation))
+      if (!to) return { deny: unknownConversation(input.conversation) }
       body.to = to
       body.conversation_id = input.conversation
     }

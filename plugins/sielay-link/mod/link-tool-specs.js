@@ -47,13 +47,15 @@ export const LINK_TOOL_SPECS = Object.freeze([
     name: 'link_reply',
     description:
       'Responde en una conversación de sielay-link que llegó con el encabezado [sielay-link de=… conv=…]. ' +
-      'Usa el valor de conv como `conversation`. Pon end=true para cerrar la conversación.',
+      'Usa el valor de conv como `conversation`. Pon end=true para cerrar la conversación. ' +
+      'Tras un /clear, agrega `to`.',
     inputSchema: {
       type: 'object',
       additionalProperties: false,
       required: ['conversation', 'text'],
       properties: {
         conversation: { type: 'string', description: 'El conv= del encabezado' },
+        to: { type: 'string', description: 'Quien te escribió (persona/máquina/sesión); solo tras un /clear' },
         text: { type: 'string', description: 'Texto de la respuesta (máximo 16 KB)' },
         end: { type: 'boolean', description: 'Cierra la conversación después de esta respuesta' },
         attachment: {
