@@ -30,6 +30,11 @@ import { seqOf } from './link-threads.js'
 /** The hub lists at most this many strip items, the newest ones. */
 const HUB_STRIP_MAX = 50
 
+/** Why the hub refused a decision, for the person who pressed the key. @param {unknown} err @param {string} what */
+const refusal = (err, what) => /** @type {{ code?: unknown } | null} */ (err)?.code === 'strip_expired'
+  ? 'este encargo venció: pasó 24 h en la franja sin que nadie lo decidiera y ya no va a correr. El hub se encarga de avisarle a quien lo mandó.'
+  : `${what}: ${err instanceof Error ? err.message : String(err)}`
+
 /**
  * @typedef {import('./link-inbound-framing.js').Delivery} Delivery
  * @typedef {{ id: string, outcome: 'injected'|'shown' }} Ack
@@ -62,6 +67,9 @@ export function createInboundHandler({ store, adapter, readMode, onStrip, onConv
   /** Ids the hub has listed in its strip: only those can later be missing from it. */
   /** @type {Set<string>} */
   const listed = new Set()
+  /** Ids whose Accept is on its way to the hub and is not in the store yet. */
+  /** @type {Set<string>} */
+  const accepting = new Set()
   /** Ids decided at this terminal, hidden even while a stale poll still lists them. */
   const decided = new Set()
   /** First time each strip id was seen, for a stable arrival order. */
@@ -212,12 +220,12 @@ export function createInboundHandler({ store, adapter, readMode, onStrip, onConv
       if (Array.isArray(data.strip)) {
         serverStrip = data.strip.filter(isDelivery)
         // The hub listed it and no longer does: it expired or was decided elsewhere. A full list says nothing about
-        // what it leaves out, and one accepted here but not delivered yet is still this terminal's to retry.
-        if (serverStrip.length < HUB_STRIP_MAX) {
+        // what it leaves out (the hub cuts it before taking out the ones it sends in `messages`), and one accepted here but not delivered yet is still this terminal's to retry.
+        if (serverStrip.length + batch.length < HUB_STRIP_MAX) {
           const here = new Set([...serverStrip, ...batch].map(d => d.id))
           const pending = await readPending(instanceId)
           for (const id of [...listed]) {
-            if (here.has(id) || pending[id]) continue
+            if (here.has(id) || pending[id] || accepting.has(id)) continue
             shownLocally.delete(id)
             listed.delete(id)
           }
@@ -242,15 +250,21 @@ export function createInboundHandler({ store, adapter, readMode, onStrip, onConv
       if (seenOutcome !== 'injected') {
         const verdict = onStripAccept(d)
         if (!(await readPending(ctx.instanceId))[id]) {
+          accepting.add(id)
           try {
             await ctx.decide(verdict.decide)
           } catch (err) {
+            accepting.delete(id)
             decided.add(id)
             shownLocally.delete(id)
             await publish()
-            return { ok: false, error: `el hub no aceptó la decisión: ${err instanceof Error ? err.message : String(err)}` }
+            return { ok: false, error: refusal(err, 'el hub no aceptó la decisión') }
           }
-          await updatePending(ctx.instanceId, p => void (p[id] = d))
+          try {
+            await updatePending(ctx.instanceId, p => void (p[id] = d))
+          } finally {
+            accepting.delete(id)
+          }
         }
         try {
           await inject(d, ctx.instanceId)
@@ -284,7 +298,7 @@ export function createInboundHandler({ store, adapter, readMode, onStrip, onConv
       try {
         await ctx.decide(onStripReject(d).decide)
       } catch (err) {
-        error = `el hub no registró el rechazo: ${err instanceof Error ? err.message : String(err)}`
+        error = refusal(err, 'el hub no registró el rechazo')
       }
       decided.add(id)
       shownLocally.delete(id)

@@ -112,7 +112,7 @@ Para que el modelo las use sin preguntarte cada vez, agrégalas a `permissions.a
 ## Novedades de la 1.28.0
 
 - **Un encargo que nadie decide vence a las 24 h y se nota en los dos lados:** el hub lo rechaza 24 h después de mostrarse en la franja. La sesión que lo mandó recibe un aviso con cuántos vencieron y a quién iban, para volver a mandarlos si todavía hacen falta; ese aviso abre turno.
-- **Lo que el hub ya no tiene sale de la franja:** antes, un encargo vencido o decidido en otra parte seguía en pantalla hasta reiniciar, y al aceptarlo el hub contestaba un error. Con 50 o más encargos en la franja se queda como antes, porque el hub solo manda los 50 más nuevos.
+- **Lo que el hub ya no tiene sale de la franja:** antes, un encargo vencido o decidido en otra parte seguía en pantalla hasta reiniciar, y al aceptarlo el hub contestaba un error. Si alguien intenta decidir uno que acaba de vencer, la terminal dice que venció. Con 50 o más encargos en la franja se queda como antes, porque el hub solo manda los 50 más nuevos.
 - **Requiere** desplegado https://github.com/vostec-mx/sielay/pull/1453. Sin él nada vence y no llega el aviso.
 
 ## Novedades de la 1.27.0

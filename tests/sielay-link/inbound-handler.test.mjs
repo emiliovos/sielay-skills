@@ -91,6 +91,37 @@ test('one shown here leaves the strip when the hub stops listing it, and only th
   assert.deepEqual(ids(), [])
 })
 
+test('a list the hub cut to its 50 newest before sending one of them apart does not take the oldest off the strip', async () => {
+  const { h, strip } = handler(memStore(), async () => {})
+  await h.handlePoll('inst', { messages: [stripped], strip: [] })
+  const older = Array.from({ length: 49 }, (_, i) => ({ ...stripped, id: `n${i}` }))
+  await h.handlePoll('inst', { messages: [], strip: [stripped, ...older] })
+  await h.handlePoll('inst', { messages: [{ ...stripped, id: 'nuevo' }], strip: older })
+  assert.equal(strip().length, 51)
+  assert.ok(strip().some(d => d.id === 'm7'))
+})
+
+test('deciding one that expired says so, in words', async () => {
+  for (const decision of ['accept', 'reject']) {
+    const { h } = handler(memStore(), async () => {})
+    await h.handlePoll('inst', { messages: [], strip: [stripped] })
+    const decide = async () => { throw Object.assign(new Error('hub answered 409 strip_expired'), { code: 'strip_expired' }) }
+    const r = await h[decision]('m7', { instanceId: 'inst', decide, ack: async () => {} })
+    assert.equal(r.ok, false)
+    assert.match(r.error, /^este encargo venció: /)
+    assert.doesNotMatch(r.error, /409|strip_expired/)
+  }
+})
+
+test('a poll that comes back while an Accept is on its way does not take it off the strip', async () => {
+  const { h, strip } = handler(memStore(), async () => { throw new Error('down') })
+  await h.handlePoll('inst', { messages: [stripped], strip: [] })
+  await h.handlePoll('inst', { messages: [], strip: [stripped] })
+  const decide = async () => void await h.handlePoll('inst', { messages: [], strip: [] })
+  assert.equal((await h.accept('m7', { instanceId: 'inst', decide, ack: async () => {} })).ok, false)
+  assert.deepEqual(strip().map(d => d.id), ['m7'])
+})
+
 test('one accepted here and not delivered yet stays to be retried though the hub no longer lists it', async () => {
   const { h, strip } = handler(memStore(), async () => { throw new Error('down') })
   await h.handlePoll('inst', { messages: [stripped], strip: [] })
