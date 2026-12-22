@@ -11,7 +11,9 @@ import { splitAddress } from './link-render-text.js'
 const RULE = /^─{10,}(?: [^─]+ ─*)?$/
 const PROMPT = /^❯/
 /** Claude Code's own footer line, with nothing before its two-space indent. */
-const FOOTER = /^ {2}⏵⏵ (auto mode|bypass permissions) on(?= \(| ·|$)/
+const FOOTER = /^ {2}⏵⏵ (auto mode|bypass permissions) on(?= \(shift\+tab| · |$)/
+/** What Claude Code paints under its footer: the remote-control mark and the list of background agents. */
+const UNDER_FOOTER = /^(?: {10,}\/rc| {2}[●◯] .+)$/
 
 /**
  * @param {unknown} screen the visible pane, as `tmux capture-pane -p` prints it
@@ -24,9 +26,11 @@ export function screenMode(screen) {
   const [top, bottom] = rules.slice(-2)
   // What sits under the box is painted by Claude Code; above it is conversation, which a peer can write.
   if (bottom === undefined || !PROMPT.test(lines[top + 1] ?? '')) return undefined
-  // The footer closes the screen: text after it (a shell prompt) means the box was left by a process that died.
+  // Any other text under the footer (a shell prompt) means the box was left by a process that died.
   const below = lines.slice(bottom + 1).filter(l => l !== '')
-  const mode = below.filter(l => l.includes('⏵⏵')).length === 1 ? FOOTER.exec(below[below.length - 1])?.[1] : undefined
+  const at = below.findIndex(l => l.includes('⏵⏵'))
+  const under = below.slice(at + 1)
+  const mode = at >= 0 && under.every(l => UNDER_FOOTER.test(l) && !l.includes('⏵⏵')) ? FOOTER.exec(below[at])?.[1] : undefined
   if (!mode) return undefined
   return mode === 'auto mode' ? 'auto' : 'bypassPermissions'
 }

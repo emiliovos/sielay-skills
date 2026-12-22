@@ -41,6 +41,21 @@ test('no build declared: no build key and nothing logged', async () => {
   assert.deepEqual(h.logs, [])
 })
 
+test('the screen confirms the mode in a poll, never in a send', async () => {
+  const rule = '─'.repeat(40)
+  let reads = 0
+  const h = engine({})
+  h.$.env.get = async name => ({ TMUX_PANE: '%4', SIELAY_LINK_SCREEN_MODE: '1' })[name]
+  h.rt.adapter = {
+    tmuxSessionName: async () => undefined, ownPid: async () => 77,
+    ownScreen: async () => { reads += 1; return [rule, '❯ ', rule, '  ⏵⏵ auto mode on (shift+tab to cycle)'].join('\n') },
+  }
+  const sent = await buildSessionPayload(h.$, h.rt)
+  assert.deepEqual([sent.session.mode_fresh, reads], [0, 0])
+  const polled = await buildSessionPayload(h.$, h.rt, { withBuild: true })
+  assert.deepEqual([polled.session.mode, polled.session.mode_fresh, reads], ['auto', 1, 1])
+})
+
 test('identity follows the project root, not the live cwd: a shell cd into another project keeps the name and hash', async () => {
   const h = engine({ root: async () => '/home/ft' })
   const { session } = await buildSessionPayload(h.$, h.rt)

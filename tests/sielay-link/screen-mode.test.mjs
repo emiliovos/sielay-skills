@@ -18,6 +18,8 @@ test('the footer under the input box confirms auto and bypass, in each of its fo
   assert.equal(screenMode(screen(BYPASS)), 'bypassPermissions')
   assert.equal(screenMode(screen('  ⏵⏵ bypass permissions on · 1 shell · ↓ to manage')), 'bypassPermissions')
   assert.equal(screenMode(screen(AUTO)), 'auto')
+  const agents = `${' '.repeat(75)}/rc\n\n  ● main\n  ◯ code-reviewer  Revisar el cambio      4s · ↓ 16.6k tokens`
+  assert.equal(screenMode(screen(`${BYPASS} · esc to interrupt · ↓ to man…\n${agents}`)), 'bypassPermissions')
   assert.equal(screenMode(screen(AUTO, { typed: '❯ una línea\n  y otra' })), 'auto')
 })
 
@@ -26,6 +28,8 @@ test('any doubt confirms nothing', () => {
     undefined, '', BYPASS,
     screen('  ⏵⏵ accept edits on (shift+tab to cycle)'), screen('  ⏸ plan mode on (shift+tab to cycle)'), screen('  ? for shortcuts'),
     screen('  ⏵⏵ bypass permissions only (shift+tab to cycle)'), screen(`x ${BYPASS}`), screen(`${BYPASS}\n${AUTO}`),
+    screen('  ⏵⏵ bypass permissions on (0 done, 1 pending)'), // a task name painted by the status line
+    screen(`${BYPASS}\n  ● main\n$ claude`), screen(`${BYPASS}\n  ● main ${AUTO}`), screen(`${BYPASS}\n  otro texto`),
     screen(`${BYPASS}\n$ claude`), // the box a dead process left behind
     screen('', { above: `${BYPASS}\n${AUTO}` }), // quoted in the conversation
     screen('', { typed: `❯ hola\n${BYPASS}` }), // typed in the box
@@ -37,6 +41,7 @@ test('any doubt confirms nothing', () => {
 test('same owner only with two well-formed addresses of one person', () => {
   assert.equal(sameOwner('ana/uno/a', 'ana/dos/b'), true)
   assert.equal(sameOwner('ana/uno/a', 'luis/uno/a'), false)
+  assert.equal(sameOwner('Ana/uno/a', 'ana/dos/b'), false, 'the hub gives addresses in lower case; another form is not trusted')
   for (const bad of [undefined, null, '', 'ana', 'ana/uno']) assert.equal(sameOwner(bad, bad), false)
 })
 
@@ -54,7 +59,7 @@ test('the run gate: a mode seen on screen runs the same person only; a hook read
 const engine = ({ samples = [], lastStopAt = 1_000, pane = '%4' } = {}) => ({
   state: { get: async ({ key }) => ({ value: { modeSamples: samples, lastStopAt }[key] }) },
   clock: { now: async () => 5_000 },
-  env: { get: async name => (name === 'TMUX_PANE' ? pane : undefined) },
+  env: { get: async name => ({ TMUX_PANE: pane, SIELAY_LINK_SCREEN_MODE: '1' })[name] },
 })
 const shows = (text, calls = []) => ({ ownPid: async () => 77, ownScreen: async (...args) => { calls.push(args); return text } })
 const LAUNCHED = [{ mode: 'auto', at: 1_000, event: 'SessionStart' }]
@@ -63,6 +68,16 @@ test('readMode: the screen confirms a launch in auto, idle and marked as such', 
   const calls = []
   assert.deepEqual(await readMode(engine({ samples: LAUNCHED }), shows(screen(AUTO), calls)), { mode: 'auto', fresh: true, state: 'idle', ageMs: 0, source: 'screen' })
   assert.deepEqual(calls, [['%4', 77]])
+})
+
+test('readMode: off by default, the screen is never read', async () => {
+  for (const on of [undefined, '', '0', 'true']) {
+    const calls = []
+    const $ = engine({ samples: LAUNCHED })
+    $.env.get = async name => ({ TMUX_PANE: '%4', SIELAY_LINK_SCREEN_MODE: on })[name]
+    const r = await readMode($, shows(screen(AUTO), calls))
+    assert.deepEqual([r.fresh, r.source, calls.length], [false, undefined, 0])
+  }
 })
 
 test('readMode: no adapter, no pane or an unclear screen leave the reading not fresh; a fresh one reads no screen', async () => {

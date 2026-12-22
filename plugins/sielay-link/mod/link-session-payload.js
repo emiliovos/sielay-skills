@@ -74,6 +74,7 @@ export async function readMode($, adapter = null) {
   ])
   const state = modeState({ samples, lastStopAt, now })
   if (state.fresh || !adapter?.ownScreen || !adapter.ownPid) return state
+  if ((await $.env.get('SIELAY_LINK_SCREEN_MODE')) !== '1') return state // off unless a person turns it on
   const pane = await $.env.get('TMUX_PANE')
   const seen = pane ? screenMode(await adapter.ownScreen(pane, await adapter.ownPid())) : undefined
   return seen ? { ...modeState({ samples, lastStopAt, now, liveSource: seen }), source: 'screen' } : state
