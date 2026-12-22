@@ -27,6 +27,9 @@ import { compactLine } from './link-inbox.js'
 import { createHeldQueue, isQuiet } from './link-quiet-hold.js'
 import { seqOf } from './link-threads.js'
 
+/** The hub lists at most this many strip items, the newest ones. */
+const HUB_STRIP_MAX = 50
+
 /**
  * @typedef {import('./link-inbound-framing.js').Delivery} Delivery
  * @typedef {{ id: string, outcome: 'injected'|'shown' }} Ack
@@ -56,6 +59,9 @@ export function createInboundHandler({ store, adapter, readMode, onStrip, onConv
   const shownLocally = new Map()
   /** @type {Delivery[]} */
   let serverStrip = []
+  /** Ids the hub has listed in its strip: only those can later be missing from it. */
+  /** @type {Set<string>} */
+  const listed = new Set()
   /** Ids decided at this terminal, hidden even while a stale poll still lists them. */
   const decided = new Set()
   /** First time each strip id was seen, for a stable arrival order. */
@@ -205,6 +211,18 @@ export function createInboundHandler({ store, adapter, readMode, onStrip, onConv
       }
       if (Array.isArray(data.strip)) {
         serverStrip = data.strip.filter(isDelivery)
+        // The hub listed it and no longer does: it expired or was decided elsewhere. A full list says nothing about
+        // what it leaves out, and one accepted here but not delivered yet is still this terminal's to retry.
+        if (serverStrip.length < HUB_STRIP_MAX) {
+          const here = new Set([...serverStrip, ...batch].map(d => d.id))
+          const pending = await readPending(instanceId)
+          for (const id of [...listed]) {
+            if (here.has(id) || pending[id]) continue
+            shownLocally.delete(id)
+            listed.delete(id)
+          }
+        }
+        for (const d of serverStrip) listed.add(d.id)
         for (const d of serverStrip) if (onConversation) await onConversation(d)
       }
       await publish()

@@ -1,6 +1,6 @@
 // Hub notices (the poll's `notices`): a repo this session works in started or
 // finished a merge, CI ended on a branch it watches (link_watch), a message
-// it sent has gone unread for 20 min, something changed in a build it
+// it sent has gone unread for 20 min or expired in the receiver's strip, something changed in a build it
 // coordinates (answered, in main, adopted, closed), or an authorization now
 // names it (a hint: only authorization_check verifies it). They
 // reach the model as a short card that says it is the hub, not a person nor
@@ -79,6 +79,21 @@ function buildLine(kind, p) {
 }
 
 /**
+ * Messages this session sent that expired undecided in the receiver's strip: null without a count and a conversation to show.
+ * @param {Record<string, unknown>} p
+ * @returns {string|null}
+ */
+function stripExpiredLine(p) {
+  const groups = Array.isArray(p.conversations) ? p.conversations.filter(c => c !== null && typeof c === 'object' && Number.isInteger(c.count)) : []
+  if (!Number.isInteger(p.count) || !groups.length) return null
+  const list = groups.slice(0, 10).map(c => `${clean(c.to, 130)} (${c.count}, conv=${clean(c.conversation_id, 100)})`).join('; ')
+  const more = Number.isInteger(p.more) && /** @type {number} */ (p.more) > 0 ? ` y ${p.more} conversaciones más` : ''
+  const what = p.count === 1 ? 'Venció 1 mensaje tuyo' : `Vencieron ${p.count} mensajes tuyos`
+  return `${what}: nadie lo aceptó ni lo rechazó en las 24 h que estuvo a la vista en la franja de quien lo recibe, y ya no va a correr. ` +
+    `Destino: ${list}${more}. Si todavía hace falta, vuelve a mandarlo.`
+}
+
+/**
  * True for a notice that only informs and is shown without opening a turn: a
  * merge that started, a merge that finished and a CI run that passed. Everything
  * else (a merge or a green CI its watch asked to hear with `wake`, a red CI, build
@@ -93,7 +108,7 @@ export function isQuietNotice(n) {
 
 /**
  * @param {HubNotice} n
- * @returns {string|null} the one line of the notice, or null for a malformed build or authorization notice.
+ * @returns {string|null} the one line of the notice, or null for a malformed build, authorization or expiry notice.
  *   A kind this version does not know still gets one generic line,
  *   so it is not lost in silence once the hub marks it delivered.
  */
@@ -108,6 +123,10 @@ export function hubNoticeLine(n) {
   } else if (n.kind === 'peer_unread') {
     line = `La sesión ${clean(p.to, 130)} lleva ${clean(p.minutes, 5)} min sin leer tu mensaje (conv=${clean(p.conversation_id, 100)}). ` +
       'Puede estar ocupada o cerrada: revisa con link_peers si sigue en línea antes de esperarla.'
+  } else if (n.kind === 'strip_expired') {
+    const expired = stripExpiredLine(p)
+    if (expired === null) return null
+    line = expired
   } else if (n.kind === 'aut_granted') {
     if (!Number.isInteger(p.aut_id)) return null
     const scope = Array.isArray(p.scope) ? p.scope.map(a => clean(a, 100)).filter(Boolean).join(', ') : ''

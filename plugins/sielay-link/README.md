@@ -109,6 +109,12 @@ Para que el modelo las use sin preguntarte cada vez, agrégalas a `permissions.a
 { "permissions": { "allow": ["mcp__sielay-link__link_send", "mcp__sielay-link__link_reply", "mcp__sielay-link__link_peers", "mcp__sielay-link__link_read", "mcp__sielay-link__link_build_stage", "mcp__sielay-link__link_watch"] } }
 ```
 
+## Novedades de la 1.28.0
+
+- **Un encargo que nadie decide vence a las 24 h y se nota en los dos lados:** el hub lo rechaza 24 h después de mostrarse en la franja. La sesión que lo mandó recibe un aviso con cuántos vencieron y a quién iban, para volver a mandarlos si todavía hacen falta; ese aviso abre turno.
+- **Lo que el hub ya no tiene sale de la franja:** antes, un encargo vencido o decidido en otra parte seguía en pantalla hasta reiniciar, y al aceptarlo el hub contestaba un error. Con 50 o más encargos en la franja se queda como antes, porque el hub solo manda los 50 más nuevos.
+- **Requiere** desplegado https://github.com/vostec-mx/sielay/pull/1453. Sin él nada vence y no llega el aviso.
+
 ## Novedades de la 1.27.0
 
 - **La pantalla puede confirmar el modo (apagado por defecto; se enciende con `SIELAY_LINK_SCREEN_MODE=1`):** una terminal recién relanzada en `auto`, o con una lectura vencida, mandaba a la franja el encargo que le habría dado el primer turno. Encendido, sin lectura fresca, el plugin lee el pie de su propio panel de tmux. Si dice `auto mode on` o `bypass permissions on`, el mensaje corre solo.
