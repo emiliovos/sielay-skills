@@ -89,7 +89,7 @@ Si otra carpeta ya usa ese nombre y está en línea, el hub te asigna `nombre-2`
 | `SIELAY_LINK_SEND_HEADERS=…` | Exige un encabezado en la primera línea de cada `link_send` (ver «Novedades de la 1.14.0») |
 | `SIELAY_LINK_QUIET_HEADERS=…` | Los mensajes con esos encabezados no despiertan a una sesión ociosa: esperan su siguiente turno o el máximo (ver «Novedades de la 1.15.0») |
 | `SIELAY_LINK_ROLE=…` / `SIELAY_LINK_OWNER=…` | Rol y dueño de esta sesión; ganan sobre los del `.claude/sielay-link.json` (ver «Rol y dueño») |
-| `SIELAY_LINK_QUIET_MAX_MIN=...` | Minutos máximos de esa espera; 10 por omisión. Con `turno` (modo bandeja, #146) solo espera el mensaje que no pregunta: un «?» o «¿», o DUDA(S), ALERTA(S), DECISIÓN/DECISIONES o FINAL en cualquier parte del texto, en mayúsculas o minúsculas, lo despierta en el momento. El que espera entra con el siguiente turno o a las 4 h, lo que pase antes. Una petición sin esas palabras («dime si...», «confirma...») también espera, hasta ese tope |
+| `SIELAY_LINK_QUIET_MAX_MIN=…` | Minutos máximos de esa espera; 10 por omisión |
 | `SIELAY_LINK_FULL=1` | Un mensaje entra como la tarjeta completa, como antes de la 1.10.0, en vez de la línea «📨 mensaje de …» (ver «Cómo entra un mensaje») |
 | `/link peers` | Tu dirección y las sesiones con las que puedes hablar (solo pares) |
 | `/link pair <slot>` | Empareja la máquina |
