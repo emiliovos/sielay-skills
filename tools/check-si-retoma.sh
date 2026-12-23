@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Safety gate for the optional `si-retoma` plugin. Runs in CI and before every release.
 # Allow-list based like check-si-auto.sh: only the known files, the two hook events,
-# Node built-ins that cannot reach the network or spawn processes, and a single write
+# Node built-ins that cannot reach the network or spawn processes, no environment or /proc
+# reads, and a single write
 # (the pointer marked as used, temp file + rename). Anything else fails.
 #
 #   usage: tools/check-si-retoma.sh [plugin-dir]
@@ -37,23 +38,27 @@ extra = set(pj) - {"name", "description", "author", "homepage", "license", "keyw
 out += [f"plugin.json: key not allowed: {k}" for k in sorted(extra)]
 if pj.get("name") != "si-retoma": out.append('plugin.json: name must be "si-retoma"')
 if pj.get("dependencies") != ["si@sielay"]: out.append('plugin.json: dependencies must be exactly ["si@sielay"]')
-cmd = lambda s: [{"type": "command", "command": f'node "${{CLAUDE_PLUGIN_ROOT}}/scripts/{s}"'}]
+cmd = lambda s: [{"type": "command", "command": f'exec node "${{CLAUDE_PLUGIN_ROOT}}/scripts/{s}"'}]
 want = {"SessionStart": [{"matcher": "startup|clear", "hooks": cmd("session-start.mjs")}],
         "UserPromptSubmit": [{"hooks": cmd("user-prompt.mjs")}]}
 if hj != {"hooks": want}: out.append("hooks.json: must be exactly SessionStart (startup|clear) -> session-start.mjs and UserPromptSubmit -> user-prompt.mjs")
 
 ok_imports = {"node:crypto", "node:fs", "node:os", "node:path", "node:url", "./entorno.mjs", "./retoma-lib.mjs"}
-forbidden = re.compile(r"child_process|worker_threads|\bnode:(?:net|http|https|http2|dns|tls|dgram|vm|cluster|inspector)\b|\brequire\s*\(|\bimport\s*\(|\beval\b|\bFunction\s*\(|\bfetch\b|WebSocket|process\.(?:binding|dlopen|kill|env)|(?<![.\w])(?:spawn|exec|execFile|fork)(?:Sync)?\b")
-writes = re.compile(r"\.(writeFile|appendFile|rename|unlink|rm|rmdir|mkdir|mkdtemp|chmod|chown|lchown|symlink|link|copyFile|cp|truncate|open|createWriteStream|utimes)(Sync)?\s*\(")
+# Checked on the whole source, comments included: a comment cannot hide code from the gate.
+forbidden = re.compile(r"child_process|worker_threads|\bnode:(?:net|http|https|http2|dns|tls|dgram|vm|cluster|inspector)\b|\brequire\s*\(|\bimport\s*\(|\beval\b|\bFunction\s*\(|\bfetch\b|WebSocket|globalThis|\bReflect\b|getBuiltinModule|/proc\b|\b(?:fs|io)\s*\[|(?<![.\w])(?:spawn|exec|execFile|fork)(?:Sync)?\b")
+# `process` only with these members; destructuring, brackets or any other member fail.
+process_ok = re.compile(r"\bprocess\.(?:ppid|pid|platform|getuid|argv|stdin|stdout)\b")
+# Every write API counted as an identifier (call, alias or destructuring); stdout is the hook output.
+writes = re.compile(r"(?<![\w$])(writeFile|appendFile|rename|unlink|rmdir|mkdir|mkdtemp|chmod|chown|lchown|symlink|copyFile|truncate|ftruncate|createWriteStream|utimes|writev|write|open|rm|cp|link|fsync)(Sync)?(?![\w$])")
 seen = []
 for name in ["entorno.mjs", "retoma-lib.mjs", "session-start.mjs", "user-prompt.mjs"]:
     src = open(f"{root}/scripts/{name}", encoding="utf-8").read()
-    for m in re.finditer(r"^\s*import\b[^;]*?from\s+['\"]([^'\"]+)['\"]", src, re.M):
+    for m in re.finditer(r"\b(?:from|import)\s*['\"]([^'\"]+)['\"]", src):
         if m.group(1) not in ok_imports: out.append(f"{name}: import not allowed: {m.group(1)}")
     for i, line in enumerate(src.splitlines(), 1):
-        code = line.split("//", 1)[0]
-        if forbidden.search(code): out.append(f"{name}:{i}: forbidden API: {line.strip()[:120]}")
-        for w in writes.finditer(code): seen.append((name, w.group(1) + (w.group(2) or "")))
+        if forbidden.search(line): out.append(f"{name}:{i}: forbidden API: {line.strip()[:120]}")
+        if re.search(r"\bprocess\b", process_ok.sub("", line)): out.append(f"{name}:{i}: process member not allowed: {line.strip()[:120]}")
+        for w in writes.finditer(line.replace("process.stdout.write(", "")): seen.append((name, w.group(1) + (w.group(2) or "")))
 if sorted(seen) != [("retoma-lib.mjs", "renameSync"), ("retoma-lib.mjs", "writeFileSync")]:
     out.append(f"writes must be exactly one writeFileSync and one renameSync in retoma-lib.mjs (found {seen})")
 print("\n".join(out)); sys.exit(1 if out else 0)

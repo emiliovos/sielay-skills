@@ -1,18 +1,12 @@
 // SessionStart (startup y clear): una línea si hay una Retoma vigente de esta sesión. No inyecta la Retoma.
 import { entorno, principal } from './entorno.mjs';
-import { ancestros, elegir, hace, leerHandoff, leerPunteros, nombreSesion, vigentes, vivo } from './retoma-lib.mjs';
+import { elegir, hace, leerHandoff, leerPunteros, listaPorNombre, vigentes } from './retoma-lib.mjs';
 
 export function alArrancar(input, deps = {}) {
   const e = entorno(deps);
-  const lista = vigentes(leerPunteros(e), e.ahoraMs).filter((p) => !p.usado);
-  if (!lista.length) return '';
-  const r = elegir(lista, {
-    ancestros: ancestros(e.desdePid, e),
-    cwd: input.cwd,
-    vivo: (c) => vivo(c, e),
-  });
-  if (r.varios) return `Hay ${r.varios.length} Retomas en esta carpeta: ${r.varios.map((p) => `«retoma ${nombreSesion(p)}»`).join(', ')}. No se mete ninguna sin que la pidas.`;
-  if (!r.uno) return '';
+  const r = elegir(vigentes(leerPunteros(e), e.ahoraMs), { desdePid: e.desdePid, cwd: input.cwd });
+  if (r.otros) return `Hay Retomas de otras sesiones en esta carpeta: ${listaPorNombre(r.otros)}. Ninguna entra sin que la pidas por nombre.`;
+  if (!r.uno || r.uno.usado) return '';
   const h = leerHandoff(r.uno, e);
   if (h.motivo) return `Hay una Retoma que no se ofrece: ${h.motivo}.`;
   return `Hay Retoma de hace ${hace(r.uno.escrito, e.ahoraMs)} en ${r.uno.ruta}; di «retoma» para meterla.`;

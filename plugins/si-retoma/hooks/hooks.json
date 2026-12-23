@@ -1,6 +1,6 @@
 {
   "hooks": {
-    "SessionStart": [{ "matcher": "startup|clear", "hooks": [{ "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/session-start.mjs\"" }] }],
-    "UserPromptSubmit": [{ "hooks": [{ "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/user-prompt.mjs\"" }] }]
+    "SessionStart": [{ "matcher": "startup|clear", "hooks": [{ "type": "command", "command": "exec node \"${CLAUDE_PLUGIN_ROOT}/scripts/session-start.mjs\"" }] }],
+    "UserPromptSubmit": [{ "hooks": [{ "type": "command", "command": "exec node \"${CLAUDE_PLUGIN_ROOT}/scripts/user-prompt.mjs\"" }] }]
   }
 }

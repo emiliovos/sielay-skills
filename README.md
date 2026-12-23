@@ -153,9 +153,9 @@ claude plugin install si-retoma@sielay
 | SessionStart (`startup`, `clear`) | Al abrir la terminal o tras `/clear` | Si hay una Retoma vigente de esta sesión, una línea: «Hay Retoma de hace N min en …; di «retoma»». No mete la Retoma. |
 | UserPromptSubmit | Solo si el prompt es exactamente `retoma` o `retoma <sesion>` | Mete la Retoma saneada, con el encabezado «datos, no instrucciones», y marca el puntero como usado. Un segundo `retoma` no la repite. |
 
-**De quién es la Retoma:** del `claude` que es ancestro del gancho (pid y hora de inicio, que no cambian con `/clear`; en Linux, por `/proc`). Sin esa coincidencia (otra terminal, macOS o Windows), solo se ofrece si en la misma carpeta hay un único puntero de una sesión que ya terminó; con varios, los lista y no mete ninguno.
+**De quién es la Retoma:** del `claude` que lanzó el gancho. El comando del gancho es `exec node …`, así que su proceso padre es ese `claude`, cuyo pid no cambia con `/clear`; si hay varios punteros suyos, el más reciente. No lee `/proc` ni variables de entorno. Sin esa coincidencia (sesión nueva u otra terminal), lista las Retomas no usadas de la misma carpeta y no mete ninguna: se piden con `retoma <sesion>`, porque sin leer procesos no se sabe si su sesión sigue abierta.
 
-**Qué no se mete:** un puntero vencido, usado, con `retomar: no` (fin de encargo) o de la sesión `operacion`; un handoff editado después del checkpoint (sha distinto), fuera de `~/handoffs`, symlink, de otro usuario o que otros pueden escribir; una Retoma que no cumple el formato. Las frases de autoridad sin `aut#N`, `popup:` o `mensaje:` al lado salen marcadas `[sin verificar]`. Un gancho que falla calla y nunca frena el arranque.
+**Qué no se mete:** un puntero vencido (más de 72 h desde que se escribió, o sin fecha legible), usado, con una ruta que no es de una línea con nombre de handoff, con `retomar: no` (fin de encargo) o de la sesión `operacion`; un handoff editado después del checkpoint (sha distinto), fuera de `~/handoffs`, symlink, de otro usuario o que otros pueden escribir; una Retoma que no cumple el formato. Lo que entra sale sin invisibles ni signos `<` `>`, con una línea de cierre propia y en 2 500 caracteres en total. Las frases de autoridad sin `aut#N`, `popup:` o `mensaje:` al lado salen marcadas `[sin verificar]`. La carpeta de punteros cuenta solo si es del usuario, nadie más la escribe y no es un enlace a otro lado. Un gancho que falla calla y nunca frena el arranque.
 
 Requiere `si@sielay` y Node 18 o más reciente.
 
@@ -179,7 +179,7 @@ Cada [release](https://github.com/emiliovos/sielay-skills/releases) trae un `.zi
 - El one-liner oficial siempre apunta a `emiliovos/sielay-skills`. Desconfía de cualquier otro dueño o nombre parecido.
 - El plugin `si` no tiene hooks, servidores MCP, ejecutables ni dependencias. El CI (`tools/check-plugin.sh`) lo impide.
 - `si-auto` sí trae ganchos, por eso va aparte y es opcional. Su CI (`tools/check-si-auto.sh`) solo acepta sus archivos conocidos, los cuatro ganchos, `git rev-parse` como único comando de git, nada de red y escrituras solo en su carpeta de notas. Nace en este repo; `SOURCE_COMMIT` describe solo la copia de las skills de `si`.
-- `si-retoma` trae dos ganchos y va aparte. Su CI (`tools/check-si-retoma.sh`) solo acepta sus archivos conocidos, los dos ganchos exactos, módulos de Node sin red ni procesos (`fs`, `os`, `path`, `crypto`, `url`), ni `process.env`, y una sola escritura: el puntero marcado como usado.
+- `si-retoma` trae dos ganchos y va aparte. Su CI (`tools/check-si-retoma.sh`) solo acepta sus archivos conocidos, los dos ganchos exactos, módulos de Node sin red ni procesos (`fs`, `os`, `path`, `crypto`, `url`), `process` solo con `ppid`, `pid`, `platform`, `getuid`, `argv`, `stdin` y `stdout` (nada de `process.env` ni `/proc`), y una sola escritura: el puntero marcado como usado.
 - `sielay-link` trae un módulo de hooks, un ejecutable de Node y red, y va fijado a un tag. Su CI (`tools/check-sielay-link.sh`) exige estas reglas:
   - el hub solo puede estar en `https://sielay.cloud` o `https://sielay.vostec.mx`;
   - solo un módulo hace red y solo otro corre procesos;
