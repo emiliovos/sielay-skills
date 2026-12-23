@@ -153,7 +153,10 @@ test('un puntero que es symlink o con otro nombre se ignora', () => {
 
 test('e2e: el hook real reconoce como suyo el puntero de su proceso padre', () => {
   const home = casa();
-  puntero(home, handoff(home, 'propia'), { pid: process.pid, cwd: '/otra' });
+  // Los hooks reales leen el reloj del sistema: el puntero se fecha con él y no con AHORA, o vence solo.
+  const ahora = Date.now();
+  puntero(home, handoff(home, 'propia'), { pid: process.pid, cwd: '/otra',
+    extra: { escrito: new Date(ahora - 4 * 60_000).toISOString(), vence: new Date(ahora + 3_600_000).toISOString() } });
   const correr = (script, input) => spawnSync(process.execPath, [path.join(SCRIPTS, script)], { input: typeof input === 'string' ? input : JSON.stringify(input), env: { ...process.env, HOME: home }, encoding: 'utf8' });
   const ini = JSON.parse(correr('session-start.mjs', { cwd: '/otra' }).stdout);
   assert.equal(ini.hookSpecificOutput.hookEventName, 'SessionStart');
