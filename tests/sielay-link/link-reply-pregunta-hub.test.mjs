@@ -85,3 +85,21 @@ test('a short id is named as cut, with how many characters it has, and never rea
   assert.match(r.deny ?? '', /parece cortado \(8 caracteres; el completo tiene 36\)/)
   assert.equal(h.sent.length, 0)
 })
+
+test('the send catch keeps both refusals: self_send names the receiver, and after a /clear a 422 says to use link_send', async () => {
+  const selfSend = async () => { throw new HubError('http', 'hub answered 409', { status: 409, code: 'self_send' }) }
+
+  const known = deps(selfSend, { [CONV]: PEER })
+  const named = await runLinkTool('link_reply', { conversation: CONV, text: 'ok' }, known.d)
+  assert.equal(known.sent[0].to, PEER)
+  assert.match(named.deny ?? '', new RegExp(`^Quisiste escribirle a ${PEER}\\. Esa dirección es esta misma sesión`))
+
+  const cleared = deps(refusal('to'))
+  const reply = await runLinkTool('link_reply', { conversation: CONV, text: 'ok' }, cleared.d)
+  assert.equal('to' in cleared.sent[0], false)
+  assert.match(reply.deny ?? '', new RegExp(`link_send con to = .*conversation = ${CONV}`))
+
+  const clearedSelf = deps(selfSend)
+  const unnamed = await runLinkTool('link_reply', { conversation: CONV, text: 'ok' }, clearedSelf.d)
+  assert.match(unnamed.deny ?? '', /^Esa dirección es esta misma sesión/)
+})
