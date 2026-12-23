@@ -28,7 +28,7 @@ test('the footer under the input box confirms auto and bypass, in each of its fo
 test('any doubt confirms nothing', () => {
   for (const s of [
     undefined, '', BYPASS,
-    screen('  ⏵⏵ accept edits on (shift+tab to cycle)'), screen('  ⏸ plan mode on (shift+tab to cycle)'), screen('  ? for shortcuts'),
+    screen('  ⏵⏵ accept edits on (shift+tab to cycle)'), screen('  ⏸ plan mode on (shift+tab to cycle)'), screen('  ⏸ manual mode on'), screen('  ⏸ manual mode on (shift+tab to cycle)'), screen('  ? for shortcuts'),
     screen('  ⏵⏵ bypass permissions only (shift+tab to cycle)'), screen(`x ${BYPASS}`), screen(`${BYPASS}\n${AUTO}`),
     screen('  ⏵⏵ bypass permissions on (0 done, 1 pending)'), // a task name painted by the status line
     screen('  ⏵⏵ bypass permissions on · tarea (0 done, 1 pending)'), screen('  ⏵⏵ auto mode on · 1 shell · tarea'),

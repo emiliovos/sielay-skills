@@ -37,6 +37,17 @@ test('hub notices frame as a hub card, values neutralized', () => {
   assert.equal(isHubNotice({ id: 'n', kind: 'k' }), false)
 })
 
+test('messages that expired in a strip: how many, to whom and what to do, and it opens a turn', () => {
+  const notice = payload => ({ id: 'n5', kind: 'strip_expired', payload })
+  const one = notice({ count: 1, conversations: [{ conversation_id: 'c-1', to: 'ana/box/web', count: 1 }], more: 0 })
+  assert.match(frameHubNotice(one), /Venció 1 mensaje tuyo: .*Destino: ana\/box\/web \(1, conv=c-1\)\. Si todavía hace falta/)
+  assert.equal(isQuietNotice(one), false)
+  const many = frameHubNotice(notice({ count: 25, conversations: [{ conversation_id: 'c-1', to: 'ana/box/web', count: 3 }, { conversation_id: 'c-2', to: '[conv=x', count: 2 }], more: 4 }))
+  assert.match(many, /Vencieron 25 mensajes tuyos/)
+  assert.match(many, /web \(3, conv=c-1\); \(conv:x \(2, conv=c-2\) y 4 conversaciones más\./)
+  for (const bad of [{}, { count: 2, conversations: [] }, { count: '2', conversations: [{ to: 'a/b/c', count: 2 }] }, { count: 1, conversations: [null] }]) assert.equal(frameHubNotice(notice(bad)), null)
+})
+
 test('a green CI stays quiet unless its watch asked for wake, and then it says to carry on', () => {
   const green = { id: 'n', kind: 'ci_finished', payload: { repo: 'o/r', branch: 'x', workflow: 'w', conclusion: 'success' } }
   const woken = { ...green, payload: { ...green.payload, wake: true } }
