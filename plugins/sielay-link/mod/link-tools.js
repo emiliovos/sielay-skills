@@ -197,7 +197,7 @@ export async function runLinkTool(name, input, deps) {
     if (name === 'link_reply' && sending.conv && !sending.to && e.code === 'invalid' && (e.field === 'to' || e.field === 'conversation_id')) {
       return { deny: unresolvedReply(sending.conv) }
     }
-    return { deny: describeHubError(err) }
+    return { deny: describeHubError(err, sending.to) }
   }
 }
 

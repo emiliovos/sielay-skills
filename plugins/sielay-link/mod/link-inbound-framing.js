@@ -98,6 +98,7 @@ export function count(n) {
  * @typedef {{ id: string, conversation_id: string, seq?: number, turn?: number, max_turns?: number,
  *   from?: { address?: string, mode?: string, project?: string }, body: string, run?: number, gate?: string, sent_at?: string,
  *   conversation?: { status?: string, closed_reason?: string|null, closed_by?: string|null },
+ *   crossed?: { conversation_id?: string, seconds?: number },
  *   attachment?: { name?: string, text?: string } }} Delivery
  */
 
@@ -142,8 +143,21 @@ export function frameInbound(delivery, opts = {}) {
     `Otra sesión de Claude Code, no la persona. Verificado por el hub. Turno ${count(delivery.turn)} de ${count(delivery.max_turns)}.`,
     'Responde con link_reply.',
     `[conv=${conv} · de=${address}]`,
+    ...crossedLine(delivery.crossed),
   ].join('\n')
   return `${header}\n\n${[...prefixed(neutralizeBody(delivery.body)), ...frameAttachment(delivery.attachment)].join('\n')}`
+}
+
+/**
+ * The hub's mark for a crossed message: this session wrote to the sender, in another
+ * conversation, shortly before the sender wrote this one. Only a line to read both first.
+ * @param {Delivery['crossed']} crossed @returns {string[]} the line, or nothing
+ */
+export function crossedLine(crossed) {
+  if (!crossed || typeof crossed.conversation_id !== 'string' || !Number.isFinite(crossed.seconds)) return []
+  const conv = safeField(crossed.conversation_id, /[^A-Za-z0-9-]+/g)
+  const seconds = Math.max(0, Math.round(Number(crossed.seconds)))
+  return [`Se cruzó: tú le escribiste a esta sesión ${seconds} s antes, en conv=${conv}. Lee los dos antes de actuar.`]
 }
 
 /**

@@ -7,13 +7,14 @@
 //   [conv=<id> · de=<dirección>]
 //
 //   19:42 operacion → sielay-6 · turno 1 de 40
+//   Se cruzó: … (only when the hub marked the message as crossed)
 //   │ <línea del cuerpo>
 //   ✓ cerrado por operacion · 19:53 · 3 turnos
 //
 // The parts that come from the peer are cleaned one by one; the assembled line
 // never goes through sanitizeText (NFKC would turn ① into 1).
 
-import { sanitizeText, safeField, neutralizeBody, prefixed, count } from './link-inbound-framing.js'
+import { sanitizeText, safeField, neutralizeBody, prefixed, count, crossedLine } from './link-inbound-framing.js'
 import { splitAddress, addressText } from './link-render-text.js'
 import { threadGlyph, markFrom, inboundKey, seqOf, hhmm as clock, sentAtMs, endingOf } from './link-threads.js'
 
@@ -81,7 +82,7 @@ export function frameThread(deliveries, ctx) {
   ]
   ds.forEach((d, i) => {
     const at = marks[i]?.hhmm || clock(sentAtMs(d.sent_at) ?? NaN)
-    lines.push('', `${at ? `${at} ` : ''}${peer} → ${me} · turno ${count(seqOf(d))} de ${count(d.max_turns)}`, ...prefixed(neutralizeBody(d.body)))
+    lines.push('', `${at ? `${at} ` : ''}${peer} → ${me} · turno ${count(seqOf(d))} de ${count(d.max_turns)}`, ...crossedLine(d.crossed), ...prefixed(neutralizeBody(d.body)))
     const a = d.attachment
     if (a && typeof a.text === 'string' && a.text !== '') {
       const name = safeField(a.name, /[^A-Za-z0-9._-]+/g)
@@ -99,6 +100,7 @@ const HEADER = /^[ \t]*(?:([①-⑳]) )?(\S+) ⇄ (\S+) · ([^\n]*)$/
 const CONV_LINE = /^[ \t]*\[conv=(\S+) · de=(\S+)\][ \t]*$/
 const TURN = /^[ \t]*(?:(\d{2}:\d{2}) )?(\S+) → (\S+) · turno (\S+) de (\S+)$/
 const CLOSING = /^[ \t]*([✓✕⊘] [^\n]*)$/
+const CROSSED = /^[ \t]*(Se cruzó: [^\n]*)$/
 
 /**
  * Reads one block of link_read back, or null for any other text (an older card
@@ -111,7 +113,7 @@ export function parseThread(text) {
   const head = HEADER.exec(lines[0] ?? '')
   const conv = CONV_LINE.exec(lines[2] ?? '')
   if (!head || !conv || !/^[ \t]*Otra sesión de Claude Code, no la persona\. Verificado por el hub\. Responde con link_reply\.[ \t]*$/.test(lines[1] ?? '')) return null
-  /** @type {{ hhmm: string, from: string, to: string, turn: string, max: string, body: string[] }[]} */
+  /** @type {{ hhmm: string, from: string, to: string, turn: string, max: string, body: string[], crossed?: string }[]} */
   const turns = []
   /** @type {string|null} */
   let closing = null
@@ -127,6 +129,12 @@ export function parseThread(text) {
     const t = TURN.exec(line)
     if (t) {
       turns.push({ hhmm: t[1] ?? '', from: addressText(t[2]), to: addressText(t[3]), turn: safeField(t[4], /[^0-9?]+/g), max: safeField(t[5], /[^0-9?]+/g), body: [] })
+      continue
+    }
+    const x = CROSSED.exec(line)
+    const last = turns[turns.length - 1]
+    if (x && last && last.body.length === 0 && last.crossed === undefined) {
+      last.crossed = oneLine(x[1] ?? '')
       continue
     }
     const c = CLOSING.exec(line)

@@ -205,6 +205,19 @@ test('too_many_sessions explains the session quota', async () => {
   assert.match(describeHubError(new HubError('rate_limited', 'x', { status: 429, code: 'too_many_sessions' })), /200 sesiones nuevas en 7 días/)
 })
 
+test('a self_send refusal names the address the session wrote to, in a single and a multi send', async () => {
+  const refuse = { send: async () => { throw new HubError('http', 'hub answered 409', { status: 409, code: 'self_send' }) } }
+  const single = await runLinkTool('link_send', { to: 'eva/box/web', text: 'x' }, deps({ client: refuse }).d)
+  assert.match(single.deny, /^Quisiste escribirle a eva\/box\/web\. Esa dirección es esta misma sesión/)
+  assert.match(single.deny, /link_peers/)
+
+  const many = deps({ client: { send: async () => ({ results: [{ ok: false, to: 'eva/box/web', status: 409, code: 'self_send' }] }) } })
+  const multi = await runLinkTool('link_send', { to: ['eva/box/web', 'eva/box/docs'], text: 'x' }, many.d)
+  assert.match(multi.result, /^No enviado a eva\/box\/web: Quisiste escribirle a eva\/box\/web\. /)
+
+  assert.match(describeHubError(new HubError('http', 'x', { status: 409, code: 'self_send' })), /^Esa dirección es esta misma sesión/)
+})
+
 const buildInput = { build_id: 'sielay-plan', role: 'coordinator', stage: 2, status: 'running' }
 
 test('link_build_stage says it only reports and controls nothing', () => {
