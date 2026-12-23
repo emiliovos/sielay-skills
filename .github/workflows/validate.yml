@@ -26,6 +26,9 @@ jobs:
       - name: Safety gate (sielay-link)
         run: bash tools/check-sielay-link.sh plugins/sielay-link
 
+      - name: Safety gate (si-retoma)
+        run: bash tools/check-si-retoma.sh plugins/si-retoma
+
       # No Claude, no network: each hook is fed the JSON Claude Code would send.
       - name: si-auto tests
         run: |
@@ -40,6 +43,13 @@ jobs:
       # injected, so the checkpoint inventory is tested against fixed data.
       - name: checkpoint tests
         run: bash tests/si/run-unit.sh
+
+      # No Claude, no network: a temp HOME with handoffs and pointers; the
+      # end-to-end case runs the real hooks as child processes of the test.
+      - name: si-retoma tests
+        run: |
+          bash tests/si-retoma/run-unit.sh
+          bash tests/si-retoma/run-gate.sh
 
       # No Claude, no network beyond 127.0.0.1: pure modules, a fake hub over
       # node:http and a temp unix socket; then the gate's own negative cases.
@@ -61,6 +71,7 @@ jobs:
           "$RUNNER_TEMP/gitleaks" detect --no-git -s plugins/si --redact --no-banner -v
           "$RUNNER_TEMP/gitleaks" detect --no-git -s plugins/si-auto --redact --no-banner -v
           "$RUNNER_TEMP/gitleaks" detect --no-git -s plugins/sielay-link --redact --no-banner -v
+          "$RUNNER_TEMP/gitleaks" detect --no-git -s plugins/si-retoma --redact --no-banner -v
 
       - name: Install Claude Code (native installer, no npm)
         run: |
@@ -76,6 +87,7 @@ jobs:
           claude plugin validate .
           claude plugin validate plugins/si
           claude plugin validate plugins/si-auto
+          claude plugin validate plugins/si-retoma
           claude plugin validate --strict plugins/sielay-link
           claude plugin test plugins/sielay-link
 

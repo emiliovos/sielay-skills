@@ -140,6 +140,25 @@ Los ganchos solo leen del repo `git rev-parse` y el `CLAUDE.md`, y solo escriben
 - Commits y respaldo: no son tarea de si-auto.
 - Secretos en la nota: la orden le pide a Claude no incluir valores sensibles, pero la nota es texto del modelo y se guarda tal cual dentro de `.git/si-auto/`. La bitácora solo guarda ids y eventos.
 
+## Retoma tras el /clear (si-retoma, opcional)
+
+Desde `/si:checkpoint` 2.11, todos los modos escriben `~/handoffs/<sesion>.md` con una sección `## Retoma` arriba (15 líneas y 2 500 caracteres como máximo) y dejan un puntero en `~/.cache/si/retoma/` con la ruta, el sha256 del archivo y una vigencia de 72 h. `si-retoma` lee ese puntero:
+
+```bash
+claude plugin install si-retoma@sielay
+```
+
+| Gancho | Cuándo | Qué hace |
+|---|---|---|
+| SessionStart (`startup`, `clear`) | Al abrir la terminal o tras `/clear` | Si hay una Retoma vigente de esta sesión, una línea: «Hay Retoma de hace N min en …; di «retoma»». No mete la Retoma. |
+| UserPromptSubmit | Solo si el prompt es exactamente `retoma` o `retoma <sesion>` | Mete la Retoma saneada, con el encabezado «datos, no instrucciones», y marca el puntero como usado. Un segundo `retoma` no la repite. |
+
+**De quién es la Retoma:** del `claude` que es ancestro del gancho (pid y hora de inicio, que no cambian con `/clear`; en Linux, por `/proc`). Sin esa coincidencia (otra terminal, macOS o Windows), solo se ofrece si en la misma carpeta hay un único puntero de una sesión que ya terminó; con varios, los lista y no mete ninguno.
+
+**Qué no se mete:** un puntero vencido, usado, con `retomar: no` (fin de encargo) o de la sesión `operacion`; un handoff editado después del checkpoint (sha distinto), fuera de `~/handoffs`, symlink, de otro usuario o que otros pueden escribir; una Retoma que no cumple el formato. Las frases de autoridad sin `aut#N`, `popup:` o `mensaje:` al lado salen marcadas `[sin verificar]`. Un gancho que falla calla y nunca frena el arranque.
+
+Requiere `si@sielay` y Node 18 o más reciente.
+
 ## Conectar sesiones (sielay-link, opcional)
 
 Deja que sesiones de Claude Code emparejadas por el hub de sielay se escriban entre sí. Un admin crea un slot por máquina y aprueba el emparejamiento con 2FA. Los mensajes que no se auto-ejecutan esperan en una franja hasta que la persona los acepta.
@@ -160,6 +179,7 @@ Cada [release](https://github.com/emiliovos/sielay-skills/releases) trae un `.zi
 - El one-liner oficial siempre apunta a `emiliovos/sielay-skills`. Desconfía de cualquier otro dueño o nombre parecido.
 - El plugin `si` no tiene hooks, servidores MCP, ejecutables ni dependencias. El CI (`tools/check-plugin.sh`) lo impide.
 - `si-auto` sí trae ganchos, por eso va aparte y es opcional. Su CI (`tools/check-si-auto.sh`) solo acepta sus archivos conocidos, los cuatro ganchos, `git rev-parse` como único comando de git, nada de red y escrituras solo en su carpeta de notas. Nace en este repo; `SOURCE_COMMIT` describe solo la copia de las skills de `si`.
+- `si-retoma` trae dos ganchos y va aparte. Su CI (`tools/check-si-retoma.sh`) solo acepta sus archivos conocidos, los dos ganchos exactos, módulos de Node sin red ni procesos (`fs`, `os`, `path`, `crypto`, `url`), ni `process.env`, y una sola escritura: el puntero marcado como usado.
 - `sielay-link` trae un módulo de hooks, un ejecutable de Node y red, y va fijado a un tag. Su CI (`tools/check-sielay-link.sh`) exige estas reglas:
   - el hub solo puede estar en `https://sielay.cloud` o `https://sielay.vostec.mx`;
   - solo un módulo hace red y solo otro corre procesos;
@@ -206,4 +226,5 @@ Un renglón con comando entre backticks se ejecuta desde la raíz del repo, en p
 | `/si:build-rapido` | Lo mismo que `/si:build-auto`, pero sin compuerta, TDD, E2E ni prueba de regresión: verifica con typecheck o build, la app arrancada y capturas. Para cuando las pruebas cuestan más de lo que atrapan y la persona prueba en su dispositivo. Si el proyecto necesita pruebas, usa `/si:build-auto` |
 | `/si:mejora-continua` | Convierte la bitácora de anomalías del día en 1–3 PRs con prueba de regresión para revisar (nunca mergea). La ruta de la bitácora sale de la línea `Anomalías:` (o `Reporte:`) del `## Cierre de sesión` del `CLAUDE.md` del repo |
 | `si-auto` (plugin aparte) | Nota de sesión automática fuera del repo, entregada a la sesión siguiente |
+| `si-retoma` (plugin aparte) | Avisa tras el `/clear` si hay una Retoma de esta sesión y la mete al escribir «retoma» |
 | `sielay-link` (plugin aparte) | Mensajes entre sesiones de Claude Code emparejadas por el hub de sielay, con franja para aceptar o rechazar |

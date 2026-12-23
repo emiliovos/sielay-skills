@@ -1,0 +1,8 @@
+{
+  "name": "si-retoma",
+  "description": "Opcional. Tras un /clear o al abrir una terminal, avisa en una línea si /si:checkpoint dejó una Retoma de esta sesión; al escribir «retoma» mete esa sección (máximo 2 500 caracteres, marcada como datos). Solo lee ~/handoffs y ~/.cache/si/retoma; sin red ni comandos. Requiere si@sielay y Node 18+.",
+  "author": { "name": "emiliovos" },
+  "homepage": "https://github.com/emiliovos/sielay-skills",
+  "license": "MIT",
+  "dependencies": ["si@sielay"]
+}
