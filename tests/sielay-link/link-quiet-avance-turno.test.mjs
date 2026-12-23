@@ -1,9 +1,10 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createInboundHandler } from '../../plugins/sielay-link/mod/link-inbound-handler.js'
-import { DEFAULT_QUIET_MAX_MIN, asksSomething, isQuiet, parseQuietRule } from '../../plugins/sielay-link/mod/link-quiet-hold.js'
+import { DEFAULT_QUIET_MAX_MIN, UNTIL_TURN_MAX_H, asksSomething, isQuiet, parseQuietRule } from '../../plugins/sielay-link/mod/link-quiet-hold.js'
 
 const MIN = 60_000
+const HOUR = 60 * MIN
 
 function memStore() {
   const m = new Map()
@@ -28,11 +29,11 @@ function session(maxMin = 'turno') {
   return s
 }
 
-test('the inbox mode turns on only with «turno», in any case, and has no time limit', () => {
+test('the inbox mode turns on only with «turno», in any case, with a limit of hours instead of minutes', () => {
   for (const v of ['turno', ' TURNO ', 'Turno']) {
     const rule = parseQuietRule('AVANCE', v)
     assert.equal(rule.untilTurn, true, v)
-    assert.equal(rule.maxMs, Infinity, v)
+    assert.equal(rule.maxMs, UNTIL_TURN_MAX_H * HOUR, v)
   }
   for (const v of [undefined, '', '10', 'turnos']) {
     const rule = parseQuietRule('AVANCE', v)
@@ -42,12 +43,13 @@ test('the inbox mode turns on only with «turno», in any case, and has no time 
   assert.equal(parseQuietRule('', 'turno'), null, 'without headers nothing waits')
 })
 
-test('asking something: a question mark or a waking header anywhere, in any case', () => {
+test('asking something: a question mark, a waking header or its plural, or FINAL anywhere, in any case', () => {
   for (const body of ['AVANCE · ¿sigo con el PR?', 'AVANCE · listo?', 'AVANCE · listo\nDUDA #4 · cuál', 'AVANCE · ALERTA de CI',
-    'AVANCE · según la DECISIÓN #9', 'AVANCE · la decision de ayer', 'AVANCE · una duda menor', 'AVANCE · alerta']) {
+    'AVANCE · según la DECISIÓN #9', 'AVANCE · la decision de ayer', 'AVANCE · una duda menor', 'AVANCE · alerta',
+    'AVANCE · quedan dudas', 'AVANCE · 3 ALERTAS en CI', 'AVANCE · dos decisiones', 'AVANCE final · terminado', 'AVANCE · FINAL, todo verde', 'AVANCE: FINAL']) {
     assert.equal(asksSomething(body), true, body)
   }
-  for (const body of ['AVANCE · PR #12 verde, sha abc123', 'AVANCE · DUDAS resueltas', 'AVANCE · ALERTADO al dueño', 'AVANCE · indecisión']) {
+  for (const body of ['AVANCE · PR #12 verde, sha abc123', 'AVANCE · ALERTADO al dueño', 'AVANCE · indecisión', 'AVANCE · FINALIZADO el PR', 'AVANCE · dime si sigo']) {
     assert.equal(asksSomething(body), false, body)
   }
   assert.equal(asksSomething(undefined), true, 'not a text: it wakes')
@@ -56,7 +58,8 @@ test('asking something: a question mark or a waking header anywhere, in any case
 test('in the inbox mode only an AVANCE that asks nothing waits; everything else wakes', () => {
   const rule = parseQuietRule('AVANCE', 'turno')
   assert.equal(isQuiet('AVANCE · PR #12 verde', rule), true)
-  for (const body of ['AVANCE · ¿encolo?', 'AVANCE · listo, DUDA #3 abajo', 'AVANCE FINAL · terminado', 'ALERTA · CI rojo',
+  for (const body of ['AVANCE · ¿encolo?', 'AVANCE · listo, DUDA #3 abajo', 'AVANCE FINAL · terminado', 'AVANCE final · terminado',
+    'AVANCE · FINAL, todo verde', 'AVANCE: FINAL', 'ALERTA · CI rojo',
     'DUDA #3 · sigo', 'DECISIÓN #9 · sí', 'sin encabezado', '']) {
     assert.equal(isQuiet(body, rule), false, body)
   }
@@ -67,15 +70,29 @@ test('without «turno» a question in an AVANCE waits as before: the mode change
   assert.equal(isQuiet('AVANCE · ¿encolo?', parseQuietRule('AVANCE', '10')), true)
 })
 
-test('an AVANCE without a question waits for the next turn, however long that takes', async () => {
+test('an AVANCE without a question waits for the next turn', async () => {
   const s = session()
   assert.deepEqual(await s.poll(message('m1', 'AVANCE · PR #12 verde')), [{ id: 'm1', outcome: 'injected' }])
-  s.clock = 7 * 24 * 60 * MIN
+  s.clock = 3 * HOUR
   await s.poll()
   assert.equal(s.injected.length, 0)
   await s.h.onTurnStart()
   assert.equal(s.injected.length, 1)
   assert.ok(s.injected[0].includes('PR #12 verde'))
+})
+
+test('nothing waits past the limit of hours: then everything held goes in, oldest first, opening a turn', async () => {
+  const s = session()
+  await s.poll(message('m1', 'AVANCE · uno'))
+  s.clock = HOUR
+  await s.poll(message('m2', 'AVANCE · dos'))
+  s.clock = UNTIL_TURN_MAX_H * HOUR - 1
+  await s.poll()
+  assert.equal(s.injected.length, 0)
+  s.clock = UNTIL_TURN_MAX_H * HOUR
+  await s.poll()
+  assert.equal(s.injected.length, 2)
+  assert.ok(s.injected[0].includes('uno') && s.injected[1].includes('dos'))
 })
 
 test('an AVANCE with a question wakes at once, and brings what waited ahead of it', async () => {

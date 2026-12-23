@@ -4,10 +4,14 @@
 // starts with one of them, reaching an idle session, waits for that session's
 // next turn or SIELAY_LINK_QUIET_MAX_MIN minutes, whichever comes first.
 // `<header> FINAL` always wakes: it says the work ended and someone waits on it.
-// SIELAY_LINK_QUIET_MAX_MIN=turno is the inbox mode: no time limit, the message
-// waits for the session's next turn, and only one that asks nothing waits: a «?»
-// or «¿», or DUDA, ALERTA or DECISIÓN anywhere in it, wakes the session at once.
-// Without «turno» nothing changes, so a machine that does not set it keeps waking as before.
+// SIELAY_LINK_QUIET_MAX_MIN=turno is the inbox mode: the message waits for the
+// session's next turn, or UNTIL_TURN_MAX_H hours (then it goes in with everything
+// held, opening a turn, so nothing stays unread with no trace). Only one that asks
+// nothing waits: a «?» or «¿», or DUDA(S), ALERTA(S), DECISIÓN/DECISIONES or FINAL
+// anywhere in it, in any case («AVANCE final», «AVANCE · FINAL»), wakes the session
+// at once. A request without those words («dime si…», «confirma…») still waits, up
+// to the limit. Without «turno» nothing changes, so a machine that does not set it
+// keeps waking as before.
 // Pure (no `$`): the store, the clock and the delivery are injected.
 
 import { parseSendHeaders } from './link-send-headers.js'
@@ -17,10 +21,13 @@ export const DEFAULT_QUIET_MAX_MIN = 10
 /** The value of SIELAY_LINK_QUIET_MAX_MIN that turns the inbox mode on. */
 export const UNTIL_TURN = 'turno'
 
-const ASKS = /[?¿]|(?<![\p{L}\p{N}])(?:DUDA|ALERTA|DECISI[OÓ]N)(?![\p{L}\p{N}])/iu
+/** Hours an AVANCE may wait in the inbox mode before it goes in on its own. */
+export const UNTIL_TURN_MAX_H = 4
+
+const ASKS = /[?¿]|(?<![\p{L}\p{N}])(?:DUDAS?|ALERTAS?|DECISI[OÓ]N|DECISIONES|FINAL)(?![\p{L}\p{N}])/iu
 
 /**
- * In doubt it wakes: a question mark or one of the waking headers anywhere, in any case.
+ * In doubt it wakes: a question mark, one of the waking headers (or its plural) or FINAL anywhere, in any case.
  * @param {unknown} body @returns {boolean} whether the message asks or warns about something
  */
 export function asksSomething(body) {
@@ -42,7 +49,7 @@ export function parseQuietRule(spec, maxMin) {
   const rule = parseSendHeaders(spec)
   if (!rule) return null
   const wake = new RegExp(`${rule.re.source}\\s+FINAL(?![\\p{L}\\p{N}])`, 'u')
-  if (String(maxMin ?? '').trim().toLowerCase() === UNTIL_TURN) return { re: rule.re, wake, maxMs: Infinity, untilTurn: true }
+  if (String(maxMin ?? '').trim().toLowerCase() === UNTIL_TURN) return { re: rule.re, wake, maxMs: UNTIL_TURN_MAX_H * 3_600_000, untilTurn: true }
   const minutes = Number(maxMin)
   return {
     re: rule.re,

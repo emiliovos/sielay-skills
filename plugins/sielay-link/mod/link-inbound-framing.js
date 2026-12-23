@@ -153,7 +153,7 @@ export function frameInbound(delivery, opts = {}) {
  * conversation, shortly before the sender wrote this one. Only a line to read both first.
  * @param {Delivery['crossed']} crossed @returns {string[]} the line, or nothing
  */
-function crossedLine(crossed) {
+export function crossedLine(crossed) {
   if (!crossed || typeof crossed.conversation_id !== 'string' || !Number.isFinite(crossed.seconds)) return []
   const conv = safeField(crossed.conversation_id, /[^A-Za-z0-9-]+/g)
   const seconds = Math.max(0, Math.round(Number(crossed.seconds)))
