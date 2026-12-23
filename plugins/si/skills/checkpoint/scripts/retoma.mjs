@@ -3,7 +3,8 @@
 // con la ruta, su sha256, la sesión (pid e inicio del claude propio, que no cambian con /clear)
 // y la vigencia. Lo lee el hook que ofrece la Retoma tras el /clear; este script no inyecta nada.
 // Solo acepta handoffs dentro de ~/handoffs, sin symlinks y del mismo usuario: lo que no pase
-// esas reglas nunca se ofrecerá, así que se rechaza aquí y no en silencio después.
+// esas reglas, ni un nombre que el lector de si-retoma descarta (tildes, espacios), nunca se
+// ofrecerá, así que se rechaza aquí y no en silencio después.
 // Salida: 0 escrito, 1 error o Retoma inválida (no escribe nada).
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -57,6 +58,20 @@ export function revisarRuta(ruta, { home, io = fs, uid = process.getuid?.() } = 
   if (rel === '' || rel.startsWith('..') || path.isAbsolute(rel)) return { motivo: `${abs} está fuera de ${base}: la Retoma solo se ofrece desde ahí` };
   if (uid != null && st.uid !== uid) return { motivo: `${abs} es de otro usuario` };
   return { ruta: real, modo: st.mode & 0o777 };
+}
+
+/**
+ * La ruta que guarda el puntero debe pasar la misma regla que el lector de si-retoma (`rutaValida`):
+ * ASCII, a lo más MAX_RUTA caracteres, y un nombre `[A-Za-z0-9._-]{1,64}.md`. Un puntero que el
+ * lector descarta nunca se ofrece, así que aquí se rechaza con el motivo. Null si pasa.
+ */
+export const MAX_RUTA = 256;
+export function motivoRutaNoOfrecible(ruta) {
+  const nombre = path.basename(ruta);
+  if (!/^[A-Za-z0-9._-]{1,64}\.md$/.test(nombre)) return `el nombre «${nombre}» no se puede ofrecer tras el /clear: usa solo letras sin tilde, dígitos, punto, guion o guion bajo (máximo 64) y la extensión .md, y renombra el handoff`;
+  if (!/^[A-Za-z0-9._/\\: -]+$/.test(ruta)) return `la ruta ${ruta} lleva caracteres que no se pueden ofrecer tras el /clear (tildes, ñ u otros fuera de ASCII): mueve el handoff a una ruta sin ellos`;
+  if (ruta.length > MAX_RUTA) return `la ruta ${ruta} pasa de ${MAX_RUTA} caracteres: no se puede ofrecer tras el /clear`;
+  return null;
 }
 
 export function clavePuntero({ pid, inicioMs }) {
@@ -120,6 +135,8 @@ export function correr(argv, deps = {}) {
 
   const r = revisarRuta(o.handoff, { home: d.home, io: d.io, uid: d.uid });
   if (r.motivo) return { codigo: 1, err: r.motivo };
+  const noOfrecible = motivoRutaNoOfrecible(r.ruta);
+  if (noOfrecible) return { codigo: 1, err: noOfrecible };
   const texto = d.io.readFileSync(r.ruta, 'utf8');
   const motivos = validarRetoma(extraerRetoma(texto));
   if (motivos.length) return { codigo: 1, err: `Retoma inválida en ${r.ruta}:\n- ${motivos.join('\n- ')}` };
@@ -137,7 +154,10 @@ export function correr(argv, deps = {}) {
   const puntero = armarPuntero({ ruta: r.ruta, sha256, ahoraMs: d.ahora, cwd: d.cwd, claude, retomar: o.retomar });
   const clave = clavePuntero(claude);
   escribirPuntero(path.join(d.home, '.cache', 'si', 'retoma'), puntero, clave, d.io);
-  const aviso = o.retomar ? `tras el /clear di «retoma» (vence ${puntero.vence})` : 'sin aviso tras el /clear (retomar: no)';
+  // Sin el plugin si-retoma nada lee el puntero: la línea para pegar sirve con o sin él.
+  const aviso = o.retomar
+    ? `tras el /clear pega «Retoma desde ${r.ruta}» (con si-retoma basta «retoma»; vence ${puntero.vence})`
+    : 'sin aviso tras el /clear (retomar: no)';
   return { codigo: 0, out: `retoma: ${r.ruta} · ${aviso}` };
 }
 
