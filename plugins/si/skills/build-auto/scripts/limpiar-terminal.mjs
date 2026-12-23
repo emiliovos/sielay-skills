@@ -30,7 +30,7 @@ const sinBlancos = (s) => s.replace(/[\s\u00a0]/g, '');
 // atenuado (la sugerencia que propone Claude Code no está escrito) ni el «❯».
 function caja() {
   const lineas = tmux(['capture-pane', '-e', '-p', '-t', pane])
-    .replace(/\x1b\[2m[^\x1b]*/g, '').replace(/\x1b\[[0-9;]*m/g, '').split('\n'); // eslint-disable-line no-control-regex
+    .replace(/\x1b\[2m[^\x1b]*/g, '').replace(/\x1b\[[0-9;]*m/g, '').split('\n'); // eslint-disable-line no-control-regex -- ANSI escape sequences start with the ESC control character
   const rayas = lineas.flatMap((l, i) => (/^─{20}/.test(l) ? [i] : []));
   if (rayas.length < 2) return '';
   return sinBlancos(lineas.slice(rayas.at(-2) + 1, rayas.at(-1)).join(' ').replace(/^\s*❯/, ''));

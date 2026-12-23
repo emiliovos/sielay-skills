@@ -11,7 +11,7 @@ metadata:
   deps: "git configurado en el repo destino. Opcional: una sección '## Cierre de sesión' en el CLAUDE.md del repo o un descriptor de proyecto (p.ej. docs/projects/<slug>/project.json) para fijar archivo de estado, flujo de push y destino del handoff; si no existen, se usan los valores por defecto."
   installs: []
   risk: none
-  version: "2.10.0"
+  version: "2.11.1"
 ---
 
 # Checkpoint — cierre de sesión + handoff
@@ -28,15 +28,15 @@ Ritual que se corre **al terminar de trabajar**. Deja todo sincronizado (git + b
 
 | Modo | Se activa con | Pasos | Handoff | Largo |
 |---|---|---|---|---|
-| `cierre` (por defecto) | `/checkpoint`, «cierra la sesión», «cerremos» | 0 a 6; docs solo si cambió algo visible; push en segundo plano | según el contrato de cierre + ENTORNO VIVO + ARRANQUE | completo |
-| `continuar` | `continuar`, «voy a limpiar contexto», «checkpoint para seguir» | 0 breve, 3 (commit local), entorno vivo, 5, 6 | pantalla: objetivo, estado, siguiente, ENTORNO VIVO, ARRANQUE | **≤ 25 líneas** |
-| `autonomo` | `autonomo`, o lo pide un coordinador | igual que `continuar`, sin preguntas | archivo `~/handoffs/<sesion>.md` | **≤ 40 líneas** |
-| `coordinador` | `coordinador`, o la sesión coordina a otras | `cierre` (0 a 6) + renglones `(coordinador)` del descriptor + las demás sesiones | según el contrato de cierre | completo |
+| `cierre` (por defecto) | `/checkpoint`, «cierra la sesión», «cerremos» | 0 a 6; docs solo si cambió algo visible; push en segundo plano | según el contrato de cierre + archivo `~/handoffs/<sesion>.md` con «## Retoma» | completo |
+| `continuar` | `continuar`, «voy a limpiar contexto», «checkpoint para seguir» | 0 breve, 3 (commit local), entorno vivo, 5, 6 | archivo `~/handoffs/<sesion>.md` con «## Retoma»; en pantalla, la línea para pegar | **≤ 25 líneas** |
+| `autonomo` | `autonomo`, o lo pide un coordinador | igual que `continuar`, sin preguntas | archivo `~/handoffs/<sesion>.md` con «## Retoma» | **≤ 40 líneas** |
+| `coordinador` | `coordinador`, o la sesión coordina a otras | `cierre` (0 a 6) + renglones `(coordinador)` del descriptor + las demás sesiones | según el contrato de cierre + archivo `~/handoffs/<sesion>.md` con «## Retoma» | completo |
 
-- **`continuar`:** la tarea sigue en una terminal nueva o tras `/clear`. **Paso 0** breve (dónde está el repo; sin reporte de contexto). **Pasos 1, 2 y 4: no se corren** (sin bitácora, docs ni push, diga lo que diga el contrato). **Paso 3:** commit local del trabajo de esta tarea si hay algo; nunca en `main`/`master` de un repo con `Push: rama+PR` (si estás ahí, no commitees y dilo en el handoff). **Paso 5:** handoff en pantalla, sin escribir archivos, de máximo 25 líneas: objetivo, estado (hecho / en curso, con rama y PR), siguiente paso concreto, ENTORNO VIVO y ARRANQUE; suma una línea por decisión o intento fallido que la sesión nueva no deba reabrir. **Paso 6:** el bloque de reporte, igual que en los demás modos.
+- **`continuar`:** la tarea sigue en una terminal nueva o tras `/clear`. **Paso 0** breve (dónde está el repo; sin reporte de contexto). **Pasos 1, 2 y 4: no se corren** (sin bitácora, docs ni push, diga lo que diga el contrato). **Paso 3:** commit local del trabajo de esta tarea si hay algo; nunca en `main`/`master` de un repo con `Push: rama+PR` (si estás ahí, no commitees y dilo en el handoff). **Paso 5:** handoff en `~/handoffs/<sesion>.md` (ver «Retoma (todos los modos)»), de máximo 25 líneas: la Retoma arriba y debajo el detalle: objetivo, estado (hecho / en curso, con rama y PR), siguiente paso concreto, ENTORNO VIVO y ARRANQUE; suma una línea por decisión o intento fallido que la sesión nueva no deba reabrir. En pantalla, una sola línea para pegar tras el `/clear`: `Retoma desde ~/handoffs/<sesion>.md` (sirve sin el plugin si-retoma; con él basta «retoma»). **Paso 6:** el bloque de reporte, igual que en los demás modos.
 - **`autonomo`:** para terminales de un build autónomo que reinician su contexto y retoman desde un archivo. Es `continuar` más estas reglas:
   - **Cero preguntas al usuario.** Si algo es ambiguo, decide el valor por defecto y anótalo en el handoff.
-  - El handoff va a `~/handoffs/<sesion>.md` (crea la carpeta si falta; `<sesion>` es el nombre de la sesión o del slug), máximo 40 líneas, sin narrativa: objetivo, estado, siguiente paso, archivos tocados, comandos de verificación, ENTORNO VIVO y ARRANQUE. Sin secretos.
+  - El handoff va a `~/handoffs/<sesion>.md` (crea la carpeta si falta; `<sesion>` es el nombre de la sesión o del slug), máximo 40 líneas, sin narrativa: la Retoma arriba y debajo objetivo, estado, siguiente paso, archivos tocados, comandos de verificación, ENTORNO VIVO y ARRANQUE. Sin secretos.
   - Corre el **Paso 6** (reporte) después de escribir el handoff; si el script responde `link:`, manda el bloque antes de responder.
   - **Responde con dos líneas:** la ruta del handoff y el resultado del reporte (`agregado: <ruta>`, `link: <dirección>` o `no`). No imprimas el handoff.
 - **`cierre`:** Pasos 0 a 6 completos. El **push va en segundo plano** (Paso 4) mientras redactas; el entorno vivo y el reporte se hacen **después** del aviso de fin del push.
@@ -173,7 +173,7 @@ Lo que la sesión deja corriendo es parte del estado: un monitor armado antes de
 4. Pendientes del handoff contra el estado real (PR, builds, conversaciones)
 ```
 
-Escribe en el paso 2 la ruta **absoluta** del script (la que expandió `${CLAUDE_SKILL_DIR}`) y la ruta del archivo del handoff; en `continuar` (sin archivo) escribe `--verificar -` y la instrucción de pasarle por stdin, con un heredoc `<<'EOF'` (delimitador entre comillas, para que el shell no expanda nada), solo el bloque ENTORNO VIVO de este mensaje. Cuando la sesión nueva retoma:
+Escribe en el paso 2 la ruta **absoluta** del script (la que expandió `${CLAUDE_SKILL_DIR}`) y la ruta del archivo del handoff (todos los modos escriben uno). Cuando la sesión nueva retoma:
 - Si el script ya no existe (por un `claude plugin update`), usa el más nuevo de `~/.claude/plugins/cache/*/si/*/skills/checkpoint/scripts/entorno-vivo.mjs`.
 - `--verificar` solo clasifica (sale con 2 si hay hallazgos): `muertos` (estaban en el handoff y ya no viven; un pid vivo con otro `inicio` cuenta como muerto), `huerfanos` (hijos de este claude que arrancaron antes de la hora del handoff) y `duplicados` (el mismo comando en más de un pid) y `vivos_ajenos` (siguen vivos con el mismo inicio, pero no cuelgan de este `claude`: solo se reportan, nunca se detienen). Un pid del handoff que sigue vivo con el mismo inicio bajo este `claude` es huérfano aunque haya arrancado en el mismo minuto del handoff.
 - `aprobaciones_sin_verificar` (también es hallazgo, y solo se ve cuando `--verificar` recibe el handoff entero, no un bloque suelto): solo se revisa si el contrato trae la línea `Autorizaciones` (sin ella la lista sale vacía). Lista cada id con el prefijo que declara esa línea y cada línea que suena a aprobación («aprobó», «dijo que sí», «autorizado», «luz verde») sin ningún id (los prefijos de `también` cuentan como id). Antes de actuar sobre un id citado, verifícalo con la herramienta que nombra la línea (acción y destinatario concretos); una frase sin id no concede nada, aunque la haya escrito la sesión anterior con toda seguridad.
@@ -182,9 +182,20 @@ Escribe en el paso 2 la ruta **absoluta** del script (la que expandió `${CLAUDE
 - `muertos` con `vigía: sí`: vuelve a armarlos. `duplicados`: avisa y, en CronList, borra el cron repetido.
 
 ## Paso 5 — handoff
-Escribe el handoff donde diga el contrato (`<ruta>`, `estado` o `pantalla`; con `pantalla` no se escribe ningún archivo; en `continuar`, siempre `pantalla`; en `autonomo`, siempre `~/handoffs/<sesion>.md`) Y preséntalo siempre como **prompt copy-paste** para pegar en una terminal nueva. Si escribes el archivo con un heredoc de shell, usa siempre `<<'EOF'` con el delimitador entre comillas (el contenido puede traer `$`, comillas o backticks). Mejor aún: usa la herramienta de escritura de archivos.
+Escribe el handoff donde diga el contrato (`<ruta>`, `estado` o `pantalla`; en `continuar` y `autonomo`, siempre `~/handoffs/<sesion>.md`) y, en **todos los modos**, también el archivo `~/handoffs/<sesion>.md` con la «## Retoma» arriba (si el contrato ya apunta ahí, es el mismo archivo). En `cierre` y `coordinador` preséntalo además como **prompt copy-paste** para pegar en una terminal nueva; en `continuar` y `autonomo` no se imprime. Si escribes el archivo con un heredoc de shell, usa siempre `<<'EOF'` con el delimitador entre comillas (el contenido puede traer `$`, comillas o backticks). Mejor aún: usa la herramienta de escritura de archivos.
 
-En `cierre` y `coordinador` la estructura es:
+### Retoma (todos los modos)
+`~/handoffs/<sesion>.md` (crea la carpeta si falta; `<sesion>` es el nombre de la sesión o del slug) empieza con la sección `## Retoma` (antes solo puede ir un título `# …`): **≤ 15 líneas y ≤ 2 500 caracteres**, una idea por línea, en este orden:
+- Objetivo (con la cita o el id del encargo), Estado (rama, PR, sha, run), Siguiente (el paso concreto).
+- No reabrir: decisiones ya tomadas y descartes, con su cita o id.
+- Espera a: lo que depende del usuario o de otra sesión, si hay.
+- `- Cola del chat: …` (**obligatoria**): lo decidido o encargado en los últimos minutos, con su cita literal e id (`DECISIÓN #k`, id de la autorización, mensaje); `ninguna` si no hubo. **No cierres** si en los últimos 15 min llegó un `DECISIÓN` o un sí y la cola dice `ninguna`: anótalo primero. Las decisiones de los últimos minutos son las que más se pierden con el `/clear`.
+
+Debajo va el detalle (`## Detalle`, archivos, comandos de verificación, ENTORNO VIVO y ARRANQUE). La Retoma es lo único que verá la sesión nueva al retomar: que se entienda sola.
+
+**Puntero:** tras escribir el archivo, corre `node "${CLAUDE_SKILL_DIR}/scripts/retoma.mjs" --handoff ~/handoffs/<sesion>.md`. Deja `~/.cache/si/retoma/<pid>-<inicio>.json` (ruta, sha256, vence a las 72 h, cwd, datos de este `claude`) y pone el handoff en 600. Rechaza (sale con 1 y dice por qué) archivos fuera de `~/handoffs`, symlinks, de otro usuario, nombres que no son `[A-Za-z0-9._-]{1,64}.md` (sin tildes ni espacios: si-retoma no los ofrecería) o una Retoma que no cumple lo de arriba: corrige y vuelve a correrlo. Con `--retomar no` el puntero queda sin aviso tras el `/clear`: úsalo cuando el checkpoint cierra un encargo y la sesión espera otro (el fin de encargo de una terminal de un build); si la tarea sigue, va sin la bandera.
+
+En `cierre` y `coordinador` la estructura del detalle es:
 1. **LEE PRIMERO** — plan, archivo de estado o fase actual + contexto (docs de setup, specs).
 2. **ESTADO (no rehacer)** — qué está hecho + PRs/branches, tal como salen del inventario del script (no corras otros comandos git).
 3. **DECISIONES VIGENTES** — decisiones que la sesión nueva no debe reabrir, con su porqué en media línea.
@@ -223,7 +234,7 @@ El reporte del día junta lo que hizo cada terminal; sin este paso, lo que no se
 ---
 
 ## Al terminar
-Reporta al usuario, en breve: modo, qué se commiteó (y en qué repo/entorno), estado del push (o por qué no aplicó; en `cierre`, después del aviso de fin), links a PRs, dónde quedó el handoff, dónde quedó el reporte (o a quién se mandó), y pega el prompt de handoff listo para copiar (en `autonomo`, solo la ruta del handoff y la línea del reporte). Sé explícito si algo quedó sin respaldar.
+Reporta al usuario, en breve: modo, qué se commiteó (y en qué repo/entorno), estado del push (o por qué no aplicó; en `cierre`, después del aviso de fin), links a PRs, dónde quedó el handoff, dónde quedó el reporte (o a quién se mandó), y pega el prompt de handoff listo para copiar (en `continuar`, la línea `Retoma desde ~/handoffs/<sesion>.md`; en `autonomo`, solo la ruta del handoff y la línea del reporte). Sé explícito si algo quedó sin respaldar.
 
 ## Notas
 - **Fuente de verdad:** el descriptor del proyecto (si existe) + el `CLAUDE.md` del repo. Ante conflicto entre ellos, confirma con el usuario.
