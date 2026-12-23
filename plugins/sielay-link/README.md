@@ -109,11 +109,14 @@ Para que el modelo las use sin preguntarte cada vez, agrégalas a `permissions.a
 { "permissions": { "allow": ["mcp__sielay-link__link_send", "mcp__sielay-link__link_reply", "mcp__sielay-link__link_peers", "mcp__sielay-link__link_read", "mcp__sielay-link__link_build_stage", "mcp__sielay-link__link_watch"] } }
 ```
 
-## Sin publicar todavía
+## Novedades de la 1.29.0
 
 - **`link_reply` contesta tras un `/clear` o un reinicio:** el estado de la sesión queda vacío y con él a quién pertenece cada conversación. Antes `link_reply` se negaba sin preguntar; ahora manda la conversación sin `to` y el hub la resuelve al otro miembro, solo si esta sesión es miembro.
 - **Cuando no se puede:** si el hub no la resuelve (es anterior a este cambio, o la sesión no es miembro), el aviso pide usar `link_send` con `to` y `conversation`. Si el id tiene menos de 36 caracteres y la sesión no lo conoce, dice que parece cortado y cuántos trae, sin llegar al hub.
-- **Requiere** el hub que acepta un envío con `conversation_id` y sin `to` (vostec-mx/sielay, rama `fix/link-reply-sin-to`). Con un hub anterior sale el aviso de `link_send`.
+- **Un mensaje a la propia sesión dice a quién se escribió:** el rechazo del hub (`self_send`) empieza con «Quisiste escribirle a <dirección>» y sugiere `link_peers`, en un envío sencillo y en uno a varios.
+- **Mensajes cruzados:** si el hub marca un mensaje como cruzado (`crossed`), la tarjeta y `link_read` agregan «Se cruzó: tú le escribiste a esta sesión N s antes, en conv=X. Lee los dos antes de actuar.». No se retiene ni se reordena nada.
+- **Modo bandeja, con interruptor:** `SIELAY_LINK_QUIET_MAX_MIN=turno` hace que un AVANCE que no pregunta nada espere al siguiente turno, hasta 4 h (ver la tabla de variables). Sin esa variable nada cambia.
+- **Requiere** desplegados vostec-mx/sielay#1458 (respuesta sin `to`) y #1457 (marca de cruce). Sin ellos sale el aviso de `link_send` y no hay marca.
 
 ## Novedades de la 1.28.0
 
