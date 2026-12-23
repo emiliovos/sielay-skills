@@ -17,6 +17,7 @@ export const CODE_MESSAGES = {
   invalid: 'El hub rechazó el mensaje por formato inválido.',
   forbidden: 'Solo una sesión de una persona admin puede vigilar ramas con link_watch.',
   too_many_sessions: 'Esta máquina llegó a su tope de sesiones: 16 en línea a la vez, o más de 200 sesiones nuevas en 7 días. Cierra una, reusa una sesión (mismo nombre y carpeta), o pide a un admin que revise.',
+  self_send: 'Esa dirección es esta misma sesión: un mensaje a ti misma no se envía. Revisa el destino con link_peers.',
 }
 
 /** Where a 409 link_paused says sielay-link is off (`scope`). */
@@ -29,11 +30,13 @@ const PAUSE_SCOPES = Object.freeze({
 
 /**
  * @param {unknown} err
+ * @param {string} [to] the address the session wrote to; a self_send refusal names it
  * @returns {string}
  */
-export function describeHubError(err) {
+export function describeHubError(err, to) {
   const e = /** @type {{ kind?: string, code?: string, field?: string, scope?: string, message?: string, successor?: string, owner?: string }} */ (err ?? {})
   if (e.code === 'peer_closed') return closedPeerNote(e)
+  if (e.code === 'self_send' && typeof to === 'string' && ADDRESS.test(to)) return `Quisiste escribirle a ${to}. ${CODE_MESSAGES.self_send}`
   if (e.code === 'link_paused') {
     // own keys only: a scope like "toString" never reaches Object.prototype
     const where = e.scope && Object.hasOwn(PAUSE_SCOPES, e.scope) ? PAUSE_SCOPES[/** @type {keyof typeof PAUSE_SCOPES} */ (e.scope)] : 'para esta conversación'
@@ -146,7 +149,7 @@ export function resultLine(r) {
   if (r?.ok === true) return `${sentLine(r, to)}${typeof r.conversation_id === 'string' ? ` · conv=${r.conversation_id}` : ''}`
   const why = r?.code === 'conversation_closed'
     ? closedConversationNote({ closedBy: r.closed_by, closedReason: r.closed_reason }).split('\n')[0]
-    : describeHubError({ kind: 'http', code: r?.code, field: r?.field, scope: r?.scope, successor: r?.successor, owner: r?.owner, message: `hub answered ${r?.status ?? '?'}` })
+    : describeHubError({ kind: 'http', code: r?.code, field: r?.field, scope: r?.scope, successor: r?.successor, owner: r?.owner, message: `hub answered ${r?.status ?? '?'}` }, to)
   return `No enviado a ${to}: ${why}`
 }
 

@@ -187,7 +187,7 @@ export async function runLinkTool(name, input, deps) {
       if (sending.conv && sending.to) await noteSent({ conv: sending.conv, to: sending.to, closed: { by: e.closedBy, reason: e.closedReason } })
       return { result: closedConversationNote(e) }
     }
-    return { deny: describeHubError(err) }
+    return { deny: describeHubError(err, sending.to) }
   }
 }
 
