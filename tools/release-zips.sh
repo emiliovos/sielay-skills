@@ -25,6 +25,7 @@ if [ -z "$dry" ]; then
 fi
 bash tools/check-plugin.sh plugins/si
 bash tools/check-si-auto.sh plugins/si-auto
+bash tools/check-si-retoma.sh plugins/si-retoma
 
 out="$(mktemp -d)"
 trap 'rm -rf "$out"' EXIT
@@ -68,6 +69,8 @@ notes="$out/notes.md"
   echo
   echo "\`si-auto.zip\` es el plugin opcional de ganchos (solo Claude Code; se instala con \`claude plugin install si-auto@sielay\`). El zip sirve para verificar el contenido con su sha256; no se sube a Claude Desktop."
   echo
+  echo "\`si-retoma.zip\` es el plugin opcional que ofrece la Retoma tras un /clear (solo Claude Code; \`claude plugin install si-retoma@sielay\`). Igual que si-auto: el zip es para verificar el sha256."
+  echo
   echo "| Archivo | sha256 |"
   echo "|---|---|"
 } > "$notes"
@@ -87,6 +90,7 @@ for slug in $slugs; do
   package "$slug" "plugins/si/skills/$slug" "plugins/si/skills/"
 done
 package si-auto plugins/si-auto plugins/
+package si-retoma plugins/si-retoma plugins/
 
 echo >> "$notes"
 echo "Commit: \`$head\`" >> "$notes"

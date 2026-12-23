@@ -1,6 +1,8 @@
 {
   "name": "sielay",
-  "owner": { "name": "emiliovos" },
+  "owner": {
+    "name": "emiliovos"
+  },
   "description": "Skills públicas de sielay para Claude Code",
   "plugins": [
     {
@@ -23,6 +25,11 @@
         "sha": "c49943772ce0f200dd817c68d2871cbd656a60e3"
       },
       "description": "Opcional. Conecta sesiones de Claude Code emparejadas por el hub de sielay: mensajes entre sesiones, franja para aceptar o rechazar, auto-ejecución solo entre pares en bypass o en modo auto y el avance de /si:build-auto en el hub (solo informa). Requiere un slot que crea un admin."
+    },
+    {
+      "name": "si-retoma",
+      "source": "./plugins/si-retoma",
+      "description": "Opcional. Tras un /clear o al abrir una terminal, avisa en una línea si /si:checkpoint dejó una Retoma de esta sesión; al escribir «retoma» mete esa sección, saneada y marcada como datos. Solo lee ~/handoffs y ~/.cache/si/retoma; sin red ni comandos. Requiere si@sielay y Node 18+."
     }
   ]
 }

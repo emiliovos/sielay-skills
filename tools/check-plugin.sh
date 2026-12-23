@@ -71,9 +71,9 @@ market_jq='if type != "object" then "marketplace.json is not a JSON object" else
   ((keys - ["name","owner","description","plugins","metadata"])[]
     | "marketplace.json: top-level key not allowed: \(.)"),
   (if .name != "sielay" then "marketplace.json: name must be \"sielay\"" else empty end),
-  (if (.plugins | type) != "array" or (.plugins | length) < 1 or (.plugins | length) > 3
-   then "marketplace.json: plugins must list si and, optionally, si-auto and sielay-link"
-   else .plugins | to_entries[] | .key as $i | ([["si","./plugins/si"],["si-auto","./plugins/si-auto"],["sielay-link",null]][$i]) as $want
+  (if (.plugins | type) != "array" or (.plugins | length) < 1 or (.plugins | length) > 4
+   then "marketplace.json: plugins must list si and, optionally, si-auto, sielay-link and si-retoma"
+   else .plugins | to_entries[] | .key as $i | ([["si","./plugins/si"],["si-auto","./plugins/si-auto"],["sielay-link",null],["si-retoma","./plugins/si-retoma"]][$i]) as $want
      | .value | if type != "object" then "marketplace.json: plugin entry is not an object" else
      ((keys - ["name","source","description"])[] | "marketplace.json: plugin key not allowed: \(.)"),
      (if .name != $want[0] then "marketplace.json: plugin \($i + 1) name must be \"\($want[0])\"" else empty end),
@@ -109,10 +109,10 @@ else:
         if d.get("name") != "sielay": out.append('marketplace.json: name must be "sielay"')
         ps = d.get("plugins")
         # Order is fixed: si first, then the optional si-auto, then sielay-link,
-        # which is pinned to a release tag (its source is checked below).
-        want = [("si", "./plugins/si"), ("si-auto", "./plugins/si-auto"), ("sielay-link", None)]
-        if not isinstance(ps, list) or not 1 <= len(ps) <= 3:
-            out.append("marketplace.json: plugins must list si and, optionally, si-auto and sielay-link")
+        # which is pinned to a release tag (its source is checked below), then the optional si-retoma.
+        want = [("si", "./plugins/si"), ("si-auto", "./plugins/si-auto"), ("sielay-link", None), ("si-retoma", "./plugins/si-retoma")]
+        if not isinstance(ps, list) or not 1 <= len(ps) <= 4:
+            out.append("marketplace.json: plugins must list si and, optionally, si-auto, sielay-link and si-retoma")
         else:
             for i, (p, (name, source)) in enumerate(zip(ps, want), 1):
                 if not isinstance(p, dict):
