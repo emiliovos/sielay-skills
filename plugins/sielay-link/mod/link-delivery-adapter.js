@@ -157,6 +157,31 @@ export function createDeliveryAdapter($, { helperPath }) {
     },
 
     /**
+     * What this session's own tmux pane shows now. A `claude` started from
+     * another one inherits its TMUX_PANE, so the pane counts only when this
+     * process is the foreground one of the pane's terminal.
+     * @param {string|undefined} pane the TMUX_PANE variable
+     * @param {number|undefined} pid this Claude Code
+     * @returns {Promise<string|undefined>}
+     */
+    async ownScreen(pane, pid) {
+      if (!pane || !/^%\d{1,9}$/.test(pane) || !pid) return undefined
+      try {
+        const [tty, ps] = await Promise.all([
+          $.process.run(['tmux', 'display-message', '-p', '-t', pane, '#{pane_tty}'], { timeoutMs: 3_000 }),
+          $.process.run(['ps', '-o', 'tty=,pgid=,tpgid=', '-p', String(pid)], { timeoutMs: 3_000 }),
+        ])
+        if (tty.exitCode !== 0 || ps.exitCode !== 0) return undefined
+        const [ownTty, group, foreground] = ps.stdout.trim().split(/\s+/)
+        if (!ownTty || tty.stdout.trim() !== `/dev/${ownTty}` || !group || group !== foreground) return undefined
+        const r = await $.process.run(['tmux', 'capture-pane', '-p', '-t', pane], { timeoutMs: 3_000 })
+        return r.exitCode === 0 ? r.stdout : undefined
+      } catch {
+        return undefined
+      }
+    },
+
+    /**
      * The pid of this Claude Code: the `$PPID` of the shell the engine starts.
      * @returns {Promise<number|undefined>} a positive integer, else undefined
      */

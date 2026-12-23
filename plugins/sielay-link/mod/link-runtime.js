@@ -224,7 +224,7 @@ export async function startLink($, rt) {
     onInbound: (d, opts) => recordInbound(threadsOf($, rt), d, opts),
     compact: async () => !(await isFull($)),
     adapter,
-    readMode: async () => (await restoreModeCarry($, rt), readMode($)),
+    readMode: async () => (await restoreModeCarry($, rt), readMode($, adapter)),
     onStrip: async items => void (await $.state.set(STRIP, items)),
     onConversation: async d => {
       const address = d.from?.address

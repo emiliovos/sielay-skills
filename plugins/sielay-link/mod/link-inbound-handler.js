@@ -37,7 +37,7 @@ import { seqOf } from './link-threads.js'
  * @param {{
  *   store: StoreLike,
  *   adapter: { inject: (text: string) => Promise<unknown> },
- *   readMode: () => Promise<{ mode: string, fresh: boolean }>,
+ *   readMode: () => Promise<{ mode: string, fresh: boolean, source?: string }>,
  *   onStrip: (items: Delivery[]) => Promise<void>,
  *   onConversation?: (d: Delivery) => Promise<void>,
  *   onInbound?: (d: Delivery, opts: { last: boolean }) => Promise<unknown>,

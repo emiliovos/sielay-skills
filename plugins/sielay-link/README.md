@@ -85,6 +85,7 @@ Si otra carpeta ya usa ese nombre y está en línea, el hub te asigna `nombre-2`
 | `/link name <x>` | Fija el nombre de la sesión para esta carpeta |
 | `/link off` / `on` | Apaga o enciende la recepción en esta sesión. `SIELAY_LINK_OFF=1 claude` lo apaga del todo, sin herramientas |
 | `SIELAY_LINK_MINIMAL=1` | Modo mínimo: solo `link_send`, `link_reply`, `link_peers` y `link_read`, sin la línea de descubrimiento (ver «Novedades de la 1.9.0») |
+| `SIELAY_LINK_SCREEN_MODE=1` | Sin lectura fresca del modo, lo confirma el pie de la propia pantalla de tmux, solo para mensajes de la misma persona (ver «Novedades de la 1.27.0») |
 | `SIELAY_LINK_SEND_HEADERS=…` | Exige un encabezado en la primera línea de cada `link_send` (ver «Novedades de la 1.14.0») |
 | `SIELAY_LINK_QUIET_HEADERS=…` | Los mensajes con esos encabezados no despiertan a una sesión ociosa: esperan su siguiente turno o el máximo (ver «Novedades de la 1.15.0») |
 | `SIELAY_LINK_ROLE=…` / `SIELAY_LINK_OWNER=…` | Rol y dueño de esta sesión; ganan sobre los del `.claude/sielay-link.json` (ver «Rol y dueño») |
@@ -107,6 +108,14 @@ Para que el modelo las use sin preguntarte cada vez, agrégalas a `permissions.a
 ```json
 { "permissions": { "allow": ["mcp__sielay-link__link_send", "mcp__sielay-link__link_reply", "mcp__sielay-link__link_peers", "mcp__sielay-link__link_read", "mcp__sielay-link__link_build_stage", "mcp__sielay-link__link_watch"] } }
 ```
+
+## Novedades de la 1.27.0
+
+- **La pantalla puede confirmar el modo (apagado por defecto; se enciende con `SIELAY_LINK_SCREEN_MODE=1`):** una terminal recién relanzada en `auto`, o con una lectura vencida, mandaba a la franja el encargo que le habría dado el primer turno. Encendido, sin lectura fresca, el plugin lee el pie de su propio panel de tmux. Si dice `auto mode on` o `bypass permissions on`, el mensaje corre solo.
+- **Antes de encenderlo, el hub debe estar al día:** requiere desplegados https://github.com/vostec-mx/sielay/pull/1450 (sin él, un mensaje de otra persona que la pantalla no puede soltar se pierde: el hub lo da por mostrado y no deja aceptarlo) y https://github.com/vostec-mx/sielay/pull/1451 (el hub dice si quien envía es la misma persona; si no lo dice, nada corre por la pantalla).
+- **Con duda, no corre:** fuera de tmux, con texto ajeno en el pie, con un diálogo abierto, con otro modo o con un panel que no es el suyo, el mensaje va a la franja como antes.
+- **Solo entre sesiones de la misma persona:** lo que manda otra persona sigue necesitando la lectura de un hook, aunque el par tenga auto-ejecución. Quien envía puede ver «corre solo» aunque el mensaje espere a una persona.
+- **Lo que ya está en la franja no cambia:** sigue esperando a una persona.
 
 ## Novedades de la 1.23.0
 

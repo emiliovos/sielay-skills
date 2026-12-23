@@ -4,6 +4,7 @@
 // with a build declared and valid, `build` (link-build-hooks.js). Reads `$`.
 
 import { modeState } from './link-mode-freshness.js'
+import { screenMode } from './link-screen-mode.js'
 import { resolveSessionName, cwdHash } from './link-session-name-resolution.js'
 import { adoptOrphans, claimInstanceId, instanceKey, pidAliveOnHost, socketOwnerAlive, verifiedOwnPid } from './link-instance-identity.js'
 import { pollBuildFields } from './link-build-hooks.js'
@@ -57,16 +58,26 @@ export async function recordSessionTitle($, title) {
 }
 
 /**
- * The mode as of now (see link-mode-freshness.js for the policy).
+ * The mode as of now (see link-mode-freshness.js for the policy). With an
+ * adapter, a reading that is not fresh may be confirmed by the session's own
+ * terminal (link-screen-mode.js); `source: 'screen'` marks it, and the run
+ * gate then takes only messages of the same person.
  * @param {Engine} $
+ * @param {{ ownPid?: () => Promise<number|undefined>, ownScreen?: (pane: string|undefined, pid: number|undefined) => Promise<string|undefined> } | null} [adapter]
+ * @returns {Promise<import('./link-mode-freshness.js').ModeState & { source?: 'screen' }>}
  */
-export async function readMode($) {
+export async function readMode($, adapter = null) {
   const [{ value: samples = [] }, { value: lastStopAt = null }, now] = await Promise.all([
     $.state.get(MODE_SAMPLES),
     $.state.get(LAST_STOP_AT),
     $.clock.now(),
   ])
-  return modeState({ samples, lastStopAt, now })
+  const state = modeState({ samples, lastStopAt, now })
+  if (state.fresh || !adapter?.ownScreen || !adapter.ownPid) return state
+  if ((await $.env.get('SIELAY_LINK_SCREEN_MODE')) !== '1') return state // off unless a person turns it on
+  const pane = await $.env.get('TMUX_PANE')
+  const seen = pane ? screenMode(await adapter.ownScreen(pane, await adapter.ownPid())) : undefined
+  return seen ? { ...modeState({ samples, lastStopAt, now, liveSource: seen }), source: 'screen' } : state
 }
 
 /**
@@ -222,7 +233,7 @@ async function safePollBuild($, rt) {
 
 /**
  * @typedef {{ name: string, source: import('./link-session-name-resolution.js').NameSource, hash: string }} NamePin
- * @typedef {{ adapter: { tmuxSessionName: (env: string|undefined) => Promise<string|undefined>, ownPid?: () => Promise<number|undefined>, processArgs?: (pid: string) => Promise<string|undefined>, processLiveness?: (pid: string) => Promise<boolean|undefined> } | null, ownPid?: number|null, tmux: { name?: string, at: number }, namePin?: NamePin|null,
+ * @typedef {{ adapter: { tmuxSessionName: (env: string|undefined) => Promise<string|undefined>, ownPid?: () => Promise<number|undefined>, processArgs?: (pid: string) => Promise<string|undefined>, processLiveness?: (pid: string) => Promise<boolean|undefined>, ownScreen?: (pane: string|undefined, pid: number|undefined) => Promise<string|undefined> } | null, ownPid?: number|null, tmux: { name?: string, at: number }, namePin?: NamePin|null,
  *   adopt?: ((fromId: string, toId: string) => Promise<void>) | null }
  *   & import('./link-build-hooks.js').BuildRuntime} PayloadRuntime
  */
@@ -261,7 +272,7 @@ export async function buildSessionPayload($, rt, { withBuild = false } = {}) {
     $.store.get(`name.${liveHash}`),
     $.state.get(SESSION_TITLE),
     $.env.get('SIELAY_LINK_NAME'),
-    readMode($),
+    readMode($, withBuild ? rt.adapter : null), // the screen counts to receive (the poll), never to send
     sessionRepo($, cwd),
     $.env.get('SIELAY_LINK_ROLE'),
     $.env.get('SIELAY_LINK_OWNER'),

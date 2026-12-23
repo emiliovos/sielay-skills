@@ -17,12 +17,16 @@
 import { isAutoRunMode } from './link-mode-freshness.js'
 
 /**
- * @param {{ delivery: { run?: unknown, gate?: unknown }, mode: { mode?: unknown, fresh?: unknown } }} input
+ * A mode confirmed only by the terminal (`source: 'screen'`) runs messages of
+ * this session's own person, never another person's. The hub says so by account
+ * (`from.same_person`); a hub that does not say it runs nothing this way.
+ * @param {{ delivery: { run?: unknown, gate?: unknown, from?: { same_person?: unknown } | null }, mode: { mode?: unknown, fresh?: unknown, source?: unknown } }} input
  * @returns {boolean}
  */
 export function shouldInject({ delivery, mode }) {
   if (delivery.run !== 1) return false
   if (delivery.gate === 'accepted') return true
+  if (mode.source === 'screen' && delivery.from?.same_person !== true) return false
   return delivery.gate === 'auto' && isAutoRunMode(mode.mode) && mode.fresh === true
 }
 
