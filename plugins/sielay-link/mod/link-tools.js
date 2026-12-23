@@ -13,12 +13,14 @@ import { runReadTool } from './link-read-tool.js'
 import { LINK_TOOL_SPECS, MAX_RECIPIENTS } from './link-tool-specs.js'
 import { ownAddress, selfPrefixOf } from './link-discovery-context.js'
 import { ADDRESS } from './link-tool-address.js'
-import { CODE_MESSAGES, describeHubError, closedConversationNote, peersText, sendAnswer, resultLine } from './link-tool-messages.js'
+import { CODE_MESSAGES, describeHubError, truncatedConversation, unresolvedReply, closedConversationNote, peersText, sendAnswer, resultLine } from './link-tool-messages.js'
 import { parseSendHeaders, checkSendHeader } from './link-send-headers.js'
 
 export { describeHubError, closedConversationNote, LINK_TOOL_SPECS }
 
 const MAX_BODY_BYTES = 16 * 1024
+/** The hub's conversation ids are UUIDs. */
+const CONV_ID_LENGTH = 36
 
 
 /** @param {unknown} raw @returns {string} the address normalized, or '' */
@@ -163,29 +165,37 @@ export async function runLinkTool(name, input, deps) {
       if (input.conversation !== undefined) body.conversation_id = input.conversation
     } else {
       if (!isConvId(input.conversation)) return { deny: 'conversation no es un id válido.' }
+      // A /clear or a restart empties $.state: without the peer, `to` is left out and the hub
+      // resolves the other member of the conversation.
       const to = await deps.conversationPeer(input.conversation)
-      if (!to) return { deny: 'No conozco esa conversación en esta sesión. Usa link_send con la dirección (to) y conversation.' }
-      body.to = to
+      if (!to && input.conversation.length < CONV_ID_LENGTH) return { deny: truncatedConversation(input.conversation) }
+      if (to) body.to = to
       body.conversation_id = input.conversation
     }
     sending.conv = typeof body.conversation_id === 'string' ? body.conversation_id : undefined
-    sending.to = String(body.to)
+    sending.to = typeof body.to === 'string' ? body.to : undefined
     body.client_msg_id = deps.newId()
     body.body = input.text
     if (attachment) body.attachment = attachment
     if (name === 'link_reply' && input.end === true) body.end = true
 
     const sent = await deps.client.send(body)
-    if (typeof sent?.conversation_id === 'string') {
-      await deps.rememberConversation(sent.conversation_id, String(body.to))
-      await noteSent({ conv: sent.conversation_id, to: String(body.to), end: body.end === true, gate: sent.gate, turn: sent.turn })
+    // Without a local peer only the hub can name the destination; if it does not, nothing is remembered or marked.
+    const to = sending.to ?? (typeof sent?.to === 'string' && ADDRESS.test(sent.to) ? sent.to : undefined)
+    if (to && typeof sent?.conversation_id === 'string') {
+      await deps.rememberConversation(sent.conversation_id, to)
+      await noteSent({ conv: sent.conversation_id, to, end: body.end === true, gate: sent.gate, turn: sent.turn })
     }
-    return { result: sendAnswer(sent, String(body.to)) }
+    return { result: sendAnswer(sent, to ?? 'la otra sesión') }
   } catch (err) {
-    const e = /** @type {{ code?: string, closedBy?: string, closedReason?: string }} */ (err ?? {})
+    const e = /** @type {{ code?: string, field?: string, closedBy?: string, closedReason?: string }} */ (err ?? {})
     if (e.code === 'conversation_closed') {
       if (sending.conv && sending.to) await noteSent({ conv: sending.conv, to: sending.to, closed: { by: e.closedBy, reason: e.closedReason } })
       return { result: closedConversationNote(e) }
+    }
+    // A link_reply sent without `to`: an old hub refuses `to`, a current one a conversation this session is not in.
+    if (name === 'link_reply' && sending.conv && !sending.to && e.code === 'invalid' && (e.field === 'to' || e.field === 'conversation_id')) {
+      return { deny: unresolvedReply(sending.conv) }
     }
     return { deny: describeHubError(err, sending.to) }
   }

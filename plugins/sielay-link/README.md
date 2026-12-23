@@ -109,6 +109,12 @@ Para que el modelo las use sin preguntarte cada vez, agrégalas a `permissions.a
 { "permissions": { "allow": ["mcp__sielay-link__link_send", "mcp__sielay-link__link_reply", "mcp__sielay-link__link_peers", "mcp__sielay-link__link_read", "mcp__sielay-link__link_build_stage", "mcp__sielay-link__link_watch"] } }
 ```
 
+## Sin publicar todavía
+
+- **`link_reply` contesta tras un `/clear` o un reinicio:** el estado de la sesión queda vacío y con él a quién pertenece cada conversación. Antes `link_reply` se negaba sin preguntar; ahora manda la conversación sin `to` y el hub la resuelve al otro miembro, solo si esta sesión es miembro.
+- **Cuando no se puede:** si el hub no la resuelve (es anterior a este cambio, o la sesión no es miembro), el aviso pide usar `link_send` con `to` y `conversation`. Si el id tiene menos de 36 caracteres y la sesión no lo conoce, dice que parece cortado y cuántos trae, sin llegar al hub.
+- **Requiere** el hub que acepta un envío con `conversation_id` y sin `to` (vostec-mx/sielay, rama `fix/link-reply-sin-to`). Con un hub anterior sale el aviso de `link_send`.
+
 ## Novedades de la 1.28.0
 
 - **Un encargo que nadie decide vence a las 24 h y se nota en los dos lados:** el hub lo rechaza 24 h después de mostrarse en la franja. La sesión que lo mandó recibe un aviso con cuántos vencieron y a quién iban, para volver a mandarlos si todavía hacen falta; ese aviso abre turno.

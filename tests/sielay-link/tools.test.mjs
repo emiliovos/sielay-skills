@@ -99,10 +99,10 @@ test('link_reply: goes to the conversation peer, with end', async () => {
   assert.deepEqual(sent[0], { from, to: 'eva/box/web', conversation_id: 'c7', client_msg_id: 'cmid-1', body: 'listo', end: true })
 })
 
-test('link_reply: an unknown conversation is denied', async () => {
+test('link_reply: an unknown conversation with a cut id is denied before the hub', async () => {
   const { d } = deps({ client: { send: async () => assert.fail('no request') } })
   const r = await runLinkTool('link_reply', { conversation: 'nope', text: 'x' }, d)
-  assert.match(r.deny, /link_send/)
+  assert.match(r.deny, /cortado/)
 })
 
 test('link_peers lists the hub answer with this session\'s own address from the last poll', async () => {

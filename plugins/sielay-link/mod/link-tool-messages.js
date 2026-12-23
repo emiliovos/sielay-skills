@@ -56,6 +56,24 @@ export function describeHubError(err, to) {
 }
 
 /**
+ * A link_reply id this session does not hold and that is shorter than a full one: most likely cut when copied.
+ * @param {string} id
+ * @returns {string}
+ */
+export function truncatedConversation(id) {
+  return `Ese id de conversación parece cortado (${id.length} caracteres; el completo tiene 36). Toma el conv= entero del encabezado del mensaje o de link_read y repite link_reply.`
+}
+
+/**
+ * The hub could not tell whom a link_reply without `to` was for.
+ * @param {string} conv
+ * @returns {string}
+ */
+export function unresolvedReply(conv) {
+  return `El hub no pudo saber a quién va la conversación ${conv}: esta sesión no la tiene guardada (pasa tras un /clear o un reinicio). Usa link_send con to = la dirección de quien te escribió (persona/máquina/sesión; mira link_peers) y conversation = ${conv}.`
+}
+
+/**
  * A 409 peer_closed: the session took no new work. The model is told where to
  * pass it (the successor) or, without one, whom to ask (the owner, free text
  * the closed session set, so it is neutralized and kept to one short line).
