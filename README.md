@@ -194,10 +194,10 @@ Todos los modos agregan al handoff un bloque `ENTORNO VIVO` (crons de `CronList`
 
 | Modo | Qué hace | Handoff | Largo |
 |---|---|---|---|
-| `/si:checkpoint` (cierre) | Bitácora, docs solo si cambió algo visible, commit y push en segundo plano; el inventario y el reporte llegan cuando el push termina | según tu `## Cierre de sesión` | completo |
-| `/si:checkpoint continuar` | Commit local y el bloque de reporte, para seguir la misma tarea tras `/clear` | pantalla: objetivo, estado, siguiente, ENTORNO VIVO, ARRANQUE | hasta 25 líneas |
-| `/si:checkpoint autonomo` | Igual que `continuar`, sin preguntas, para terminales de un build | archivo `~/handoffs/<sesion>.md` | hasta 40 líneas |
-| `/si:checkpoint coordinador` | Cierre completo y, además, las demás sesiones de la máquina y los renglones marcados `(coordinador)` | según tu `## Cierre de sesión` | completo |
+| `/si:checkpoint` (cierre) | Bitácora, docs solo si cambió algo visible, commit y push en segundo plano; el inventario y el reporte llegan cuando el push termina | según tu `## Cierre de sesión`, más `~/handoffs/<sesion>.md` con «## Retoma» | completo |
+| `/si:checkpoint continuar` | Commit local y el bloque de reporte, para seguir la misma tarea tras `/clear` | archivo `~/handoffs/<sesion>.md` con «## Retoma» arriba; en pantalla, una línea | hasta 25 líneas |
+| `/si:checkpoint autonomo` | Igual que `continuar`, sin preguntas, para terminales de un build | archivo `~/handoffs/<sesion>.md` con «## Retoma» arriba | hasta 40 líneas |
+| `/si:checkpoint coordinador` | Cierre completo y, además, las demás sesiones de la máquina y los renglones marcados `(coordinador)` | según tu `## Cierre de sesión`, más `~/handoffs/<sesion>.md` con «## Retoma» | completo |
 
 Al retomar, `entorno-vivo.mjs --verificar <handoff>` clasifica lo que quedó: procesos muertos (un PID reciclado con otra hora de inicio cuenta como muerto), huérfanos anteriores al handoff y duplicados. No mata nada por sí solo. La sesión nueva detiene (con `--detener <pid>`, que solo acepta hijos directos de su propio `claude`) los huérfanos que el handoff marca `vigía: sí`, es decir, monitores y bucles de espera que se vuelven a armar; los demás se reportan y se pregunta qué hacer (en `autonomo` se dejan vivos). También reporta, sin detenerlos, los procesos del handoff que siguen vivos con el mismo inicio pero no cuelgan de ese `claude` (`vivos_ajenos`). Hay inventario de procesos en Linux y macOS; en otras plataformas el script lo avisa y sigue con lo demás.
 
