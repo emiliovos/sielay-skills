@@ -31,6 +31,8 @@ export const DIGEST_MAX_LINES = BOARD_DIGEST_MAX
 
 /** Characters of a message's start (its first two lines) in the digest. */
 export const DIGEST_LINE_CHARS = 100
+/** The last line of a longer message, where a request usually goes, has its own room. */
+export const DIGEST_LAST_CHARS = 80
 
 /** A longer acknowledgement usually carries a finding or a plan: it goes in. */
 export const ACK_MAX_CHARS = 280
@@ -39,8 +41,8 @@ const NEVER_WAITS = /^(?:DUDAS?|DECISI[OÓ]N|DECISIONES|ALERTAS?|ENCARGOS?)(?![\
 const ORDER_ANYWHERE = /(?<![\p{L}\p{N}])ENCARGOS?(?![\p{L}\p{N}])/iu
 const ACK = /^(?:#\d+\s*)?(?:recibid[oa]s?|acuso|acuse|enterad[oa]s?|anotad[oa])(?![\p{L}\p{N}])/iu
 const ASKS_FOR = /(?<![\p{L}\p{N}])(?:necesit\p{L}*|autoriz\p{L}*|falt\p{L}*|pid[eo]n?|pido|esper\p{L}*|urge\p{L}*|bloque\p{L}*|ca[ií]d[oa]s?|fall\p{L}*|rojo|no (?:he|pude|pued\p{L}*)|confirm\p{L}*|apru[eé]b\p{L}*|aprob\p{L}*|error\p{L}*|requier\p{L}*|requer\p{L}*|pendiente\p{L}*)(?![\p{L}\p{N}])/iu
-/** A request to the reader with no «?»; measured on a day of real AVANCE, it wakes about one in six. */
-const BOARD_ASKS = /(?<![\p{L}\p{N}])(?:necesit[oa]s?|necesitamos|autor[ií]za(?:s|me|lo|la)?|urge|urgente|bloquead[oa]s?|ca[ií]d[oa]s?|no (?:pude|puedo)|conf[ií]rma(?:s|me|lo|la)?|apru[eé]ba(?:s|me|lo|la)?|requiero|dime|d[ií]game|merg[eé]a(?:lo)?|ocupo|tu s[ií]|tu ok)(?![\p{L}\p{N}])/iu
+/** A request to the reader with no «?», or a person's approval cited as aut#N; measured on a day of real AVANCE, it wakes about one in four. */
+const BOARD_ASKS = /(?<![\p{L}\p{N}])(?:necesit\p{L}*|autor[ií]z\p{L}*|aprobaci[oó]n|aprobar(?:lo|la)?|apru[eé]b\p{L}*|confirmar(?:lo|la|me)?|confirmaci[oó]n|conf[ií]rma(?:s|me|lo|la)?|mergear(?:lo)?|merg[eé]a(?:lo)?|pido|pedimos|faltan? tu|no tengo (?:acceso|permiso)|av[ií]same|p[aá]same|dame|urge|urgente|bloquead[oa]s?|ca[ií]d[oa]s?|no (?:pude|puedo)|requiero|dime|d[ií]game|ocupo|tu s[ií]|tu ok)(?![\p{L}\p{N}])|(?<![\p{L}\p{N}])aut#\d+/iu
 /** Markup and reply prefixes in front of a header: «**», «> », «Re:», «Fwd:». */
 const PREFIX = /^(?:[^\p{L}\p{N}#]+|(?:re|rv|fwd?)\s*:\s*)+/iu
 
@@ -60,21 +62,32 @@ const isAck = (body, first) => ACK.test(first) && body.trim().length <= ACK_MAX_
  */
 
 /**
- * @param {Delivery} d @param {QuietRule | null} rule
+ * The body is read in NFC: «decisio\u0301n» typed with a combining accent is still a DECISIÓN.
+ * A message that writes this session's full address talks to it, and goes in.
+ * @param {Delivery} d @param {QuietRule | null} rule @param {string} [selfAddress]
  * @returns {boolean} whether the message waits on the board instead of going in
  */
-export function isBoard(d, rule) {
+export function isBoard(d, rule, selfAddress) {
   if (!rule?.board || typeof d?.body !== 'string') return false
-  const first = firstLine(d.body)
+  const body = d.body.normalize('NFC')
+  const first = firstLine(body)
   const bare = unprefixed(first)
-  if (NEVER_WAITS.test(bare) || ORDER_ANYWHERE.test(first) || rule.wake.test(first) || asksSomething(d.body) || BOARD_ASKS.test(d.body)) return false
-  return rule.re.test(first) || isAck(d.body, bare)
+  if (NEVER_WAITS.test(bare) || ORDER_ANYWHERE.test(first) || rule.wake.test(first) || asksSomething(body) || BOARD_ASKS.test(body)) return false
+  if (typeof selfAddress === 'string' && selfAddress.includes('/') && body.toLowerCase().includes(selfAddress.toLowerCase())) return false
+  return rule.re.test(first) || isAck(body, bare)
+}
+
+/** @param {string} s @param {number} max sanitized, without markup brackets, cut at max characters */
+function clip(s, max) {
+  const text = Array.from(sanitizeText(s).replace(/[<>[\]]/g, ' '))
+  return text.length > max ? `${text.slice(0, max).join('')}…` : text.join('')
 }
 
 /**
- * One line per message, oldest first: who wrote and its first two lines (the header
- * alone, «AVANCE», says nothing), sanitized and cut, with «+N líneas» when the body has
- * more. Nothing else of the body goes in. The caller sends at most DIGEST_MAX_LINES.
+ * One line per message, oldest first: who wrote, its first two lines (the header
+ * alone, «AVANCE», says nothing) and, when it has more, its last line, where a request
+ * usually goes; sanitized and cut, with «+N líneas» for the lines it leaves out. Nothing
+ * else of the body goes in. The caller sends at most DIGEST_MAX_LINES.
  * @param {Delivery[]} ds @param {string | undefined} selfAddress
  * @returns {string}
  */
@@ -85,10 +98,9 @@ export function boardDigest(ds, selfAddress) {
     const [person = '?', , session = '?'] = address.split('/').map(p => p || '?')
     const conv = safeField(d.conversation_id, /[^A-Za-z0-9-]+/g).slice(0, 40)
     const all = lines(d.body)
-    const text = Array.from(sanitizeText(all.slice(0, 2).join(' · ')).replace(/[<>[\]]/g, ' '))
-    const cut = text.length > DIGEST_LINE_CHARS ? `${text.slice(0, DIGEST_LINE_CHARS).join('')}…` : text.join('')
-    const rest = all.length > 2 ? ` (+${all.length - 2} líneas)` : ''
-    return `│ ${who(person, session, self)} · conv=${conv} · ${cut}${rest}`
+    const last = all.length > 2 ? ` … ${clip(all[all.length - 1], DIGEST_LAST_CHARS)}` : ''
+    const rest = all.length > 3 ? ` (+${all.length - 3} líneas)` : ''
+    return `│ ${who(person, session, self)} · conv=${conv} · ${clip(all.slice(0, 2).join(' · '), DIGEST_LINE_CHARS)}${last}${rest}`
   })
   return [
     `— Tablero de link: ${ds.length} mensaje(s) sin pregunta ni pedido detectado (avances, acuses y avisos).`,

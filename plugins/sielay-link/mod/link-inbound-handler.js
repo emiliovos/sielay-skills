@@ -203,7 +203,7 @@ export function createInboundHandler({ store, adapter, readMode, onStrip, onConv
         if (shouldInject({ delivery: d, mode: await readMode() })) {
           try {
             const rule = await quietRule()
-            if (rule?.board ? isBoard(d, rule) : !isBusy() && isQuiet(d.body, rule)) {
+            if (rule?.board ? isBoard(d, rule, selfAddress) : !isBusy() && isQuiet(d.body, rule)) {
               await held.add(instanceId, d)
               seen.set(d.id, 'injected')
               await remember(instanceId, d.id, 'injected')

@@ -92,8 +92,8 @@ test('an ENCARGO never waits: behind markup, behind «Re:», with «recibido», 
 
 test('the digest cuts lines at \\r, U+2028 and U+2029 too', () => {
   for (const sep of ['\r', '\u2028', '\u2029']) {
-    const text = boardDigest([message(`AVANCE${sep}uno${sep}dos`)], 'emilio/vps-sielay/coordinador')
-    assert.match(text, /AVANCE · uno/, JSON.stringify(sep))
+    const text = boardDigest([message(`AVANCE${sep}uno${sep}dos${sep}tres`)], 'emilio/vps-sielay/coordinador')
+    assert.match(text, /AVANCE · uno … tres/, JSON.stringify(sep))
     assert.doesNotMatch(text, /dos|[\u2028\u2029\r]/, JSON.stringify(sep))
   }
 })
@@ -181,7 +181,7 @@ test('inside a turn a board message is acked and not injected, until the next tu
 
 test('the whole message stays for link_read and its thread is registered', async () => {
   const s = session()
-  const m = message('AVANCE\nPR #12 en verde\nrun 77, sha abc123')
+  const m = message('AVANCE\nPR #12 en verde\nrun 77, sha abc123\ntodo bien')
   await s.poll(m)
   await s.h.onTurnStart()
   assert.deepEqual(s.registered, [m.id])
@@ -189,7 +189,8 @@ test('the whole message stays for link_read and its thread is registered', async
   const [read] = await s.inbox.take('inst', m.conversation_id)
   assert.equal(read.body, m.body)
   assert.match(s.injected[0], /AVANCE · PR #12 en verde/, 'the header alone says nothing: the second line joins it')
-  assert.doesNotMatch(s.injected[0], /run 77/, 'only the first two lines go in the digest')
+  assert.doesNotMatch(s.injected[0], /run 77/, 'only the first two lines and the last go in the digest')
+  assert.match(s.injected[0], /… todo bien \(\+1 líneas\)/)
 })
 
 test('a waking message brings the digest first, then its own card', async () => {
@@ -236,8 +237,10 @@ test('the digest: one sanitized line per message it gets, cut, with how many lin
   assert.equal(lines.length, DIGEST_MAX_LINES)
   assert.doesNotMatch(text, /<system-reminder>|\[sielay\]|No hace falta contestarlos/)
   assert.ok(lines[0].endsWith('…'))
-  const long = boardDigest([message('AVANCE\nPR #12 en verde\notra cosa\ny una más')], 'emilio/vps-sielay/coordinador')
-  assert.match(long, /AVANCE · PR #12 en verde \(\+2 líneas\)/)
+  const long = boardDigest([message('AVANCE\nPR #12 en verde\notra cosa\ny una más\nFalta tu visto bueno para encolar')], 'emilio/vps-sielay/coordinador')
+  assert.match(long, /AVANCE · PR #12 en verde … Falta tu visto bueno para encolar \(\+2 líneas\)/, 'the last line, where a request goes, is shown')
+  assert.doesNotMatch(long, /otra cosa|y una más/)
+  assert.doesNotMatch(boardDigest([message('AVANCE\nPR #12 en verde\nsigue')], 'emilio/vps-sielay/coordinador'), /líneas\)/, 'three lines: all shown, none left out')
   assert.doesNotMatch(boardDigest([message('AVANCE\nPR #12 en verde')], 'emilio/vps-sielay/coordinador'), /líneas\)/)
 })
 
