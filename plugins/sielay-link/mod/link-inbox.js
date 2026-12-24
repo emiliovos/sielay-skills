@@ -18,7 +18,8 @@ export const INBOX_TTL_MS = 24 * 60 * 60 * 1000
 /**
  * @typedef {import('./link-inbound-framing.js').Delivery} Delivery
  * @typedef {import('./link-inbound-store.js').StoreLike} StoreLike
- * @typedef {{ d: Delivery, at: number, read: boolean }} Entry
+ * @typedef {{ d: Delivery, at: number, read: boolean, board?: boolean }} Entry
+ *   `board`: it came in a digest, already read, and link_read with its conversation has not given it yet
  */
 
 /**
@@ -33,15 +34,19 @@ export function compactLine(d, selfAddress) {
 }
 
 /**
- * Over INBOX_MAX, the oldest messages already read go first; an unread one is
- * dropped only when every kept message is unread.
+ * Over INBOX_MAX, the oldest messages already read go first, then the board
+ * messages nobody opened yet; an unread one is dropped only when every kept
+ * message is unread.
  * @param {Entry[]} entries @returns {Entry[]}
  */
 function trim(entries) {
   let extra = entries.length - INBOX_MAX
   if (extra <= 0) return entries
-  const kept = entries.filter(e => !(e.read && extra > 0 && extra-- > 0))
-  return kept.slice(-INBOX_MAX)
+  const drop = new Set()
+  for (const pass of [e => e.read && !e.board, e => e.read]) {
+    for (const e of entries) if (extra > 0 && !drop.has(e) && pass(e)) { drop.add(e); extra-- }
+  }
+  return entries.filter(e => !drop.has(e)).slice(-INBOX_MAX)
 }
 
 /**
@@ -75,14 +80,15 @@ export function createInbox(store, now) {
   return {
     /**
      * `read` stores it as already read: a board message, whose line the session
-     * got in a digest, must not push out an unread one nor come back in link_read.
+     * got in a digest, must not push out an unread one nor come back in a
+     * link_read without a conversation; with its conversation it comes whole.
      * @param {string} instanceId @param {Delivery} d @param {{ read?: boolean }} [opts]
      */
     add(instanceId, d, { read = false } = {}) {
       return serial(async () => {
         written.add(instanceId)
         const entries = (await load(instanceId)).filter(e => e.d.id !== d.id)
-        entries.push({ d, at: await now(), read })
+        entries.push(read ? { d, at: await now(), read, board: true } : { d, at: await now(), read })
         await save(instanceId, entries)
       })
     },
@@ -121,7 +127,8 @@ export function createInbox(store, now) {
     },
 
     /**
-     * The unread messages (of one conversation, or all), marked read, from the
+     * The unread messages (of one conversation, or all; with a conversation, also
+     * its board messages not given yet), marked read, from the
      * current instance id and every earlier one of this session. A
      * conversation with nothing unread gives its last message again.
      * @param {string} instanceId @param {string} [conv]
@@ -135,9 +142,9 @@ export function createInbox(store, now) {
           .flatMap(b => b.entries.map(e => ({ b, e })))
           .filter(({ e }) => conv === undefined || e.d.conversation_id === conv)
           .sort((x, y) => x.e.at - y.e.at)
-        let picked = mine.filter(({ e }) => !e.read)
+        let picked = mine.filter(({ e }) => !e.read || (conv !== undefined && e.board))
         if (picked.length === 0 && conv !== undefined && mine.length > 0) picked = [mine[mine.length - 1]]
-        for (const { e } of picked) e.read = true
+        for (const { e } of picked) { e.read = true; delete e.board }
         for (const b of new Set(picked.map(p => p.b))) await save(b.id, b.entries)
         return picked.map(({ e }) => e.d)
       })
