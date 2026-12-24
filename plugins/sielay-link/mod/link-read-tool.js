@@ -35,19 +35,22 @@ export const READ_TOOL_SPEC = Object.freeze({
  * @param {Record<string, unknown>} input @param {ReadToolDeps} deps
  * @returns {Promise<{ deny: string, result?: undefined } | { result: string, deny?: undefined }>}
  */
+/** @param {number|null} ms */
+const hhmm = ms => new Date(ms ?? 0).toTimeString().slice(0, 5)
+
 export async function runReadTool(input, deps) {
   const conv = input.conversation
   if (conv !== undefined && (typeof conv !== 'string' || !/^[A-Za-z0-9-]{1,80}$/.test(conv))) return { deny: 'conversation no es un id válido.' }
   if (!deps.inbox) return { deny: 'sielay-link todavía no arranca en esta sesión.' }
   const id = await deps.instanceId()
+  // Before take, which already marks them read: a failing count must not lose the messages, so it only goes quiet.
+  const lost = await deps.inbox.dropped(id, conv).catch(() => ({ count: 0, sinceMs: null, inConv: 0 }))
   const messages = (await deps.inbox.take(id, conv)).filter(isDelivery)
-  const lost = await deps.inbox.dropped(id, conv)
-  const notice = lost.inConv
-    ? `Un mensaje del tablero de esta conversación salió del buzón local sin abrirse (tope de ${BOARD_KEEP_MAX} o 24 h); pídele a quien lo mandó que lo repita.`
-    : ''
+  const notice = lost.inConv === 0 ? ''
+    : `${lost.inConv === 1 ? 'Un mensaje del tablero de esta conversación salió' : `${lost.inConv} mensajes del tablero de esta conversación salieron`} del buzón local sin abrirse (tope de ${BOARD_KEEP_MAX}) y no llegó nada más nuevo en ella; pídele a quien lo mandó que lo repita.`
   if (messages.length === 0) {
     if (notice) return { result: notice }
-    return { result: lost.count > 0 ? `No hay mensajes sin leer. ${lost.count} del tablero salieron del buzón local sin abrirse (tope de ${BOARD_KEEP_MAX} o 24 h).` : 'No hay mensajes sin leer.' }
+    return { result: lost.count > 0 ? `No hay mensajes sin leer. ${lost.count === 1 ? 'Un mensaje del tablero salió' : `${lost.count} mensajes del tablero salieron`} del buzón local sin abrirse por el tope de ${BOARD_KEEP_MAX} desde las ${hhmm(lost.sinceMs)}.` : 'No hay mensajes sin leer.' }
   }
   const self = await deps.selfAddress()
   const registry = await deps.registry?.()

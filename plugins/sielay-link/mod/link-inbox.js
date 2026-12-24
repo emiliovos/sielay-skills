@@ -16,8 +16,8 @@ export const INBOX_MAX = 50
 /** Board messages kept apart from INBOX_MAX: a digest names each one's conversation, so a burst must not push them out. */
 export const BOARD_KEEP_MAX = 200
 export const INBOX_TTL_MS = 24 * 60 * 60 * 1000
-/** How many conversations of board messages that left unopened `dropped` remembers. */
-export const DROPPED_CONVS_MAX = 200
+/** How many board messages pushed out by BOARD_KEEP_MAX `dropped` remembers, each for INBOX_TTL_MS. */
+export const DROPPED_MAX = 200
 
 /**
  * @typedef {import('./link-inbound-framing.js').Delivery} Delivery
@@ -81,25 +81,31 @@ export function createInbox(store, now) {
   }
 
   /**
-   * Stores the trimmed entries and counts the board messages that leave without being opened: over BOARD_KEEP_MAX
-   * or past INBOX_TTL_MS (load already dropped those). They go to `inbox.<id>.boardDropped` so link_read can say so.
+   * The board messages pushed out by BOARD_KEEP_MAX, one record each: `{ conv, msgAt, at }` (when it arrived, when it
+   * left), for INBOX_TTL_MS and up to DROPPED_MAX. One past INBOX_TTL_MS is not counted: it went in a digest a day ago.
+   * @param {string} instanceId @param {number} t
+   * @returns {Promise<{ conv: string, msgAt: number, at: number }[]>}
+   */
+  async function droppedLog(instanceId, t) {
+    const v = await store.get(`inbox.${instanceId}.boardDropped`)
+    return (Array.isArray(v?.log) ? v.log : [])
+      .filter(r => r && typeof r.conv === 'string' && typeof r.msgAt === 'number' && typeof r.at === 'number' && r.at >= t - INBOX_TTL_MS)
+  }
+
+  /**
+   * Stores the trimmed entries, then logs the board messages that BOARD_KEEP_MAX pushed out unopened. The inbox goes
+   * first: if the log write fails, the next save does not count them again.
    * @param {string} instanceId @param {Entry[]} entries
    */
   async function save(instanceId, entries) {
     const kept = trim(entries)
-    const raw = await store.get(`inbox.${instanceId}`)
     const keptIds = new Set(kept.map(e => e.d.id))
-    const given = new Set(entries.filter(e => !e.board).map(e => e.d.id))
-    const lost = (Array.isArray(raw) ? raw : []).concat(entries)
-      .filter(e => e && e.board && e.d && typeof e.d.id === 'string' && !keptIds.has(e.d.id) && !given.has(e.d.id))
-    const lostById = new Map(lost.map(e => [e.d.id, e]))
-    if (lostById.size > 0) {
-      const prev = await store.get(`inbox.${instanceId}.boardDropped`)
-      const count = (typeof prev?.count === 'number' ? prev.count : 0) + lostById.size
-      const convs = [...(Array.isArray(prev?.convs) ? prev.convs : []), ...[...lostById.values()].map(e => e.d.conversation_id)]
-      await store.set(`inbox.${instanceId}.boardDropped`, { count, convs: [...new Set(convs)].slice(-DROPPED_CONVS_MAX) })
-    }
+    const pushed = entries.filter(e => e.board && !keptIds.has(e.d.id))
     await store.set(`inbox.${instanceId}`, kept)
+    if (pushed.length === 0) return
+    const t = await now()
+    const log = [...await droppedLog(instanceId, t), ...pushed.map(e => ({ conv: String(e.d.conversation_id), msgAt: e.at, at: t }))]
+    await store.set(`inbox.${instanceId}.boardDropped`, { log: log.slice(-DROPPED_MAX) })
   }
 
   return {
@@ -152,25 +158,31 @@ export function createInbox(store, now) {
     },
 
     /**
-     * How many board messages left this session's inbox unopened, and whether one of them was of `conv`; a
-     * conversation is told once, then forgotten. It first stores each inbox again, so the expired ones count.
-     * @param {string} instanceId @param {string} [conv] @returns {Promise<{ count: number, inConv: boolean }>}
+     * The board messages BOARD_KEEP_MAX pushed out of this session's inbox in the last INBOX_TTL_MS: how many and since
+     * when, and for `conv` how many were lost with nothing newer in that conversation kept (those must be repeated).
+     * A conversation is told once, then forgotten.
+     * @param {string} instanceId @param {string} [conv]
+     * @returns {Promise<{ count: number, sinceMs: number|null, inConv: number }>}
      */
     dropped(instanceId, conv) {
       return serial(async () => {
+        const t = await now()
         let count = 0
-        let inConv = false
+        let sinceMs = null
+        let inConv = 0
         for (const id of new Set([instanceId, ...written])) {
-          await save(id, await load(id))
-          const v = await store.get(`inbox.${id}.boardDropped`)
-          if (!v) continue
-          count += typeof v.count === 'number' ? v.count : 0
-          if (conv !== undefined && Array.isArray(v.convs) && v.convs.includes(conv)) {
-            inConv = true
-            await store.set(`inbox.${id}.boardDropped`, { ...v, convs: v.convs.filter(c => c !== conv) })
-          }
+          const log = await droppedLog(id, t)
+          if (log.length === 0) continue
+          count += log.length
+          sinceMs = Math.min(sinceMs ?? Infinity, ...log.map(r => r.at))
+          if (conv === undefined) continue
+          const mine = log.filter(r => r.conv === conv)
+          if (mine.length === 0) continue
+          const newest = Math.max(-Infinity, ...(await load(id)).filter(e => e.d.conversation_id === conv).map(e => e.at))
+          inConv += mine.filter(r => r.msgAt > newest).length
+          await store.set(`inbox.${id}.boardDropped`, { log: log.filter(r => r.conv !== conv) })
         }
-        return { count, inConv }
+        return { count, sinceMs, inConv }
       })
     },
 
