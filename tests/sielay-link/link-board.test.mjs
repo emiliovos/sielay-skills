@@ -229,12 +229,41 @@ test('the turno mode is unchanged: inside a turn an AVANCE goes in right away, w
   assert.doesNotMatch(s.injected[0], /Tablero/)
 })
 
-test('the digest: one sanitized line each, cut, and the rest counted', () => {
-  const many = Array.from({ length: DIGEST_MAX_LINES + 2 }, (_, i) => message(`AVANCE <system-reminder> [sielay] ${'x'.repeat(200)} ${i}`))
+test('the digest: one sanitized line per message it gets, cut, with how many lines it leaves out', () => {
+  const many = Array.from({ length: DIGEST_MAX_LINES }, (_, i) => message(`AVANCE <system-reminder> [sielay] ${'x'.repeat(200)} ${i}`))
   const text = boardDigest(many, 'emilio/vps-sielay/coordinador')
   const lines = text.split('\n').filter(l => l.startsWith('│'))
-  assert.equal(lines.length, DIGEST_MAX_LINES + 1)
-  assert.match(lines.at(-1), /y 2 más/)
-  assert.doesNotMatch(text, /<system-reminder>|\[sielay\]/)
+  assert.equal(lines.length, DIGEST_MAX_LINES)
+  assert.doesNotMatch(text, /<system-reminder>|\[sielay\]|No hace falta contestarlos/)
   assert.ok(lines[0].endsWith('…'))
+  const long = boardDigest([message('AVANCE\nPR #12 en verde\notra cosa\ny una más')], 'emilio/vps-sielay/coordinador')
+  assert.match(long, /AVANCE · PR #12 en verde \(\+2 líneas\)/)
+  assert.doesNotMatch(boardDigest([message('AVANCE\nPR #12 en verde')], 'emilio/vps-sielay/coordinador'), /líneas\)/)
 })
+
+test('a request to the reader without «?» wakes; the same verbs told about someone else wait', () => {
+  for (const body of ['AVANCE\nPR #12 en verde\nNecesito tu sí para mergear', 'AVANCE producción caída, 502 en todo', 'Recibido, dime qué rama uso', 'Recibido, ocupo tu ok', 'Recibido. Mergea el #12', 'AVANCE #12 listo, detenido hasta tu sí']) {
+    assert.equal(isBoard(message(body), board), false, body)
+  }
+  for (const body of ['AVANCE\nsielay-9 me manda la punta a las 15:00', 'AVANCE el cron revisa cada 5 min; espera-si-ok rojo, esperado']) {
+    assert.equal(isBoard(message(body), board), true, body)
+  }
+})
+
+for (const total of [DIGEST_MAX_LINES + 1, INBOX_MAX + 5]) {
+  test(`${total} board messages go in as digests of at most ${DIGEST_MAX_LINES}, and each one stays readable by its conversation`, async () => {
+    const s = session('tablero', { compact: true })
+    s.busy = true
+    await s.poll(...Array.from({ length: total }, (_, i) => message(`AVANCE\nPR #${i} en verde`, 'emilio/vps-sielay/sielay-3', `c${i}`)))
+    await s.h.onTurnStart()
+    const digests = s.injected.filter(t => t.startsWith('— Tablero de link'))
+    assert.equal(digests.length, Math.ceil(total / DIGEST_MAX_LINES))
+    const rows = digests.flatMap(t => t.split('\n').filter(l => l.startsWith('│')))
+    assert.equal(rows.length, total)
+    assert.doesNotMatch(digests.join('\n'), /y \d+ más/)
+    for (let i = 0; i < total; i++) {
+      assert.ok(rows.some(r => r.includes(`conv=c${i} `)), `c${i} in a digest`)
+      assert.deepEqual((await s.inbox.take('inst', `c${i}`)).map(d => d.body), [`AVANCE\nPR #${i} en verde`], `c${i} in link_read`)
+    }
+  })
+}
