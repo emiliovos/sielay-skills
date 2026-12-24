@@ -146,6 +146,23 @@ test('an accepted redelivery is never acked shown: a failed write sends no ack a
   assert.equal(injected.length, 1)
 })
 
+test('a message already shown in the strip runs once when the hub sends it again as accepted', async () => {
+  const injected = []
+  const { h } = handler(memStore(), async text => void injected.push(text))
+  const shown = await h.handlePoll('inst', { messages: [stripped], strip: [] })
+  assert.deepEqual(shown, [{ id: 'm7', outcome: 'shown' }], 'first it waits in the strip')
+  assert.equal(injected.length, 0)
+
+  // A person accepted it outside this terminal: same id, now with run=1.
+  const accepted = { ...stripped, run: 1, gate: 'accepted' }
+  assert.deepEqual(await h.handlePoll('inst', { messages: [accepted], strip: [] }), [{ id: 'm7', outcome: 'injected' }])
+  assert.equal(injected.length, 1)
+  assert.deepEqual(h.currentStrip(), [], 'it leaves the strip')
+
+  await h.handlePoll('inst', { messages: [accepted], strip: [] })
+  assert.equal(injected.length, 1, 'a redelivery does not run it again')
+})
+
 test('onInbound hears of each message once, where it is injected: not for a redelivered id, not for the strip until accepted; `last` is the highest turn of the poll', async () => {
   const store = memStore()
   const heard = []
