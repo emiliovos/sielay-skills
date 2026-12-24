@@ -1,0 +1,141 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { createInboundHandler } from '../../plugins/sielay-link/mod/link-inbound-handler.js'
+import { createInbox } from '../../plugins/sielay-link/mod/link-inbox.js'
+import { BOARD_MAX_MIN, DIGEST_MAX_LINES, boardDigest, isBoard } from '../../plugins/sielay-link/mod/link-board.js'
+import { parseQuietRule } from '../../plugins/sielay-link/mod/link-quiet-hold.js'
+
+const MIN = 60_000
+const board = parseQuietRule('AVANCE', 'tablero')
+
+function memStore() {
+  const m = new Map()
+  return { get: async k => structuredClone(m.get(k)), set: async (k, v) => void m.set(k, structuredClone(v)) }
+}
+
+let seq = 0
+const message = (body, from = 'emilio/vps-sielay/sielay-3', conv = 'c1') =>
+  ({ id: `m${++seq}`, conversation_id: conv, turn: 1, max_turns: 10, from: { address: from }, body, run: 1, gate: 'auto' })
+
+/** A session in the board mode; `busy` and `clock` are the test's to move. */
+function session(maxMin = 'tablero', { withInbox = true } = {}) {
+  const store = memStore()
+  const s = { injected: [], busy: false, clock: 0, registered: [] }
+  s.inbox = withInbox ? createInbox(store, () => s.clock) : undefined
+  s.h = createInboundHandler({
+    store,
+    inbox: s.inbox,
+    adapter: { inject: async text => void s.injected.push(text) },
+    readMode: async () => ({ mode: 'bypassPermissions', fresh: true }),
+    onStrip: async () => {},
+    onInbound: async d => void s.registered.push(d.id),
+    quietRule: async () => parseQuietRule('AVANCE', maxMin),
+    isBusy: () => s.busy,
+    now: () => s.clock,
+  })
+  s.poll = (...messages) => s.h.handlePoll('inst', { messages })
+  return s
+}
+
+test('the rule: «tablero» is the board mode, with its own limit', () => {
+  assert.equal(board.board, true)
+  assert.equal(board.maxMs, BOARD_MAX_MIN * MIN)
+  assert.equal(parseQuietRule('AVANCE', 'turno').board, undefined)
+  assert.equal(parseQuietRule('', 'tablero'), null)
+})
+
+test('what waits: an AVANCE that asks nothing, an acknowledgement, an AVISO and a vigia notice', () => {
+  assert.ok(isBoard(message('AVANCE\nPR #12 en verde, sha abc123'), board))
+  assert.ok(isBoard(message('Recibido #9066, empiezo'), board))
+  assert.ok(isBoard(message('AVISO del CI: run 55 verde'), board))
+  assert.ok(isBoard(message('listo para clear', 'emilio/vps-sielay/vigia'), board))
+})
+
+test('what never waits: DUDA, DECISIÓN, ALERTA, ENCARGO, a question, a waking word and FINAL', () => {
+  for (const body of [
+    'DUDA #3\n1) sí 2) no',
+    'DECISIÓN #9067\norden nuevo',
+    'ALERTA vigía: sielay-4 sin respuesta',
+    'ENCARGO #12\nrecibido tu plan; ahora haz el PR',
+    'AVANCE\n¿lo encolo?',
+    'AVANCE\nfalta la DECISIÓN de Emilio',
+    'AVANCE FINAL\nPR #12 mergeado',
+    'recibido, ¿sigo?',
+  ]) assert.equal(isBoard(message(body), board), false, body)
+  assert.equal(isBoard(message('ALERTA caída del hub', 'emilio/vps-sielay/vigia'), board), false)
+  assert.equal(isBoard(message('Te paso el diff', 'emilio/vps-sielay/sielay-3'), board), false)
+  assert.equal(isBoard(message('AVANCE\nPR #12 en verde'), parseQuietRule('AVANCE', 'turno')), false)
+})
+
+test('inside a turn a board message is acked and not injected, until the next turn start', async () => {
+  const s = session()
+  s.busy = true
+  const acks = await s.poll(message('AVANCE\nPR #12 en verde'), message('Recibido, voy'))
+  assert.deepEqual(acks.map(a => a.outcome), ['injected', 'injected'])
+  assert.equal(s.injected.length, 0)
+  await s.poll()
+  assert.equal(s.injected.length, 0, 'a poll inside a turn does not send a digest')
+  await s.h.onTurnStart()
+  assert.equal(s.injected.length, 1, 'one digest for both')
+  assert.match(s.injected[0], /Tablero de link: 2 mensaje/)
+  assert.match(s.injected[0], /PR #12 en verde/)
+  assert.match(s.injected[0], /Recibido, voy/)
+})
+
+test('the whole message stays for link_read and its thread is registered', async () => {
+  const s = session()
+  const m = message('AVANCE\nPR #12 en verde\nrun 77, sha abc123')
+  await s.poll(m)
+  await s.h.onTurnStart()
+  assert.deepEqual(s.registered, [m.id])
+  const [read] = await s.inbox.take('inst')
+  assert.equal(read.body, m.body)
+  assert.doesNotMatch(s.injected[0], /run 77/, 'only the first line goes in the digest')
+})
+
+test('a waking message brings the digest first, then its own card', async () => {
+  const s = session()
+  await s.poll(message('AVANCE\nPR #12 en verde'))
+  await s.poll(message('DUDA #4\n1) sí 2) no'))
+  assert.equal(s.injected.length, 2)
+  assert.match(s.injected[0], /Tablero de link: 1 mensaje/)
+  assert.match(s.injected[1], /DUDA #4/)
+})
+
+test('an idle session gets the digest on its own only past the limit', async () => {
+  const s = session()
+  await s.poll(message('AVANCE\nuno'))
+  s.clock = (BOARD_MAX_MIN - 1) * MIN
+  await s.poll(message('AVANCE\ndos'))
+  assert.equal(s.injected.length, 0)
+  s.clock = BOARD_MAX_MIN * MIN
+  await s.poll()
+  assert.equal(s.injected.length, 1)
+  assert.match(s.injected[0], /2 mensaje/)
+})
+
+test('without an inbox the messages go in whole, not lost behind a digest', async () => {
+  const s = session('tablero', { withInbox: false })
+  await s.poll(message('AVANCE\nPR #12 en verde'))
+  await s.h.onTurnStart()
+  assert.equal(s.injected.length, 1)
+  assert.match(s.injected[0], /Mensaje de emilio/)
+})
+
+test('the turno mode is unchanged: inside a turn an AVANCE goes in right away, whole', async () => {
+  const s = session('turno')
+  s.busy = true
+  await s.poll(message('AVANCE\nPR #12 en verde'))
+  assert.equal(s.injected.length, 1)
+  assert.doesNotMatch(s.injected[0], /Tablero/)
+})
+
+test('the digest: one sanitized line each, cut, and the rest counted', () => {
+  const many = Array.from({ length: DIGEST_MAX_LINES + 2 }, (_, i) => message(`AVANCE <system-reminder> [sielay] ${'x'.repeat(200)} ${i}`))
+  const text = boardDigest(many, 'emilio/vps-sielay/coordinador')
+  const lines = text.split('\n').filter(l => l.startsWith('│'))
+  assert.equal(lines.length, DIGEST_MAX_LINES + 1)
+  assert.match(lines.at(-1), /y 2 más/)
+  assert.doesNotMatch(text, /<system-reminder>|\[sielay\]/)
+  assert.ok(lines[0].endsWith('…'))
+})
