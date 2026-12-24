@@ -242,7 +242,7 @@ test('the digest: one sanitized line per message it gets, cut, with how many lin
 })
 
 test('a request to the reader without «?» wakes; the same verbs told about someone else wait', () => {
-  for (const body of ['AVANCE\nPR #12 en verde\nNecesito tu sí para mergear', 'AVANCE producción caída, 502 en todo', 'Recibido, dime qué rama uso', 'Recibido, ocupo tu ok', 'Recibido. Mergea el #12', 'AVANCE #12 listo, detenido hasta tu sí']) {
+  for (const body of ['AVANCE\nPR #12 en verde\nNecesito tu sí para mergear', 'AVANCE producción caída, 502 en todo', 'Recibido, dime qué rama uso', 'Recibido, ocupo tu ok', 'Recibido. Mergea el #12', 'AVANCE #12 listo, detenido hasta tu sí', 'AVANCE\nPR #12 listo\nAutorízalo cuando puedas', 'Recibido. Confírmame la rama', 'AVANCE #12 verde, mergéalo']) {
     assert.equal(isBoard(message(body), board), false, body)
   }
   for (const body of ['AVANCE\nsielay-9 me manda la punta a las 15:00', 'AVANCE el cron revisa cada 5 min; espera-si-ok rojo, esperado']) {
@@ -267,3 +267,18 @@ for (const total of [DIGEST_MAX_LINES + 1, INBOX_MAX + 5]) {
     }
   })
 }
+
+test('a digest that fails halfway keeps only what did not go in, so nothing goes in twice', async () => {
+  const s = session('tablero', { compact: true })
+  s.busy = true
+  const total = DIGEST_MAX_LINES + 15
+  await s.poll(...Array.from({ length: total }, (_, i) => message(`AVANCE\nPR #${i} en verde`, 'emilio/vps-sielay/sielay-3', `c${i}`)))
+  const orig = s.injected.push.bind(s.injected)
+  let digests = 0
+  s.injected.push = text => { if (text.startsWith('— Tablero de link') && ++digests === 2) throw new Error('down'); return orig(text) }
+  await s.h.onTurnStart()
+  await s.h.onTurnStart()
+  const rows = s.injected.filter(t => t.startsWith('— Tablero de link')).flatMap(t => t.split('\n').filter(l => l.startsWith('│')))
+  assert.equal(rows.length, total, 'every message once, none twice')
+  for (let i = 0; i < total; i++) assert.equal(rows.filter(r => r.includes(`conv=c${i} `)).length, 1, `c${i} once`)
+})
