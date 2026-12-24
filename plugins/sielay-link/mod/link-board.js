@@ -40,7 +40,7 @@ const ORDER_ANYWHERE = /(?<![\p{L}\p{N}])ENCARGOS?(?![\p{L}\p{N}])/iu
 const ACK = /^(?:#\d+\s*)?(?:recibid[oa]s?|acuso|acuse|enterad[oa]s?|anotad[oa])(?![\p{L}\p{N}])/iu
 const ASKS_FOR = /(?<![\p{L}\p{N}])(?:necesit\p{L}*|autoriz\p{L}*|falt\p{L}*|pid[eo]n?|pido|esper\p{L}*|urge\p{L}*|bloque\p{L}*|ca[ií]d[oa]s?|fall\p{L}*|rojo|no (?:he|pude|pued\p{L}*)|confirm\p{L}*|apru[eé]b\p{L}*|aprob\p{L}*|error\p{L}*|requier\p{L}*|requer\p{L}*|pendiente\p{L}*)(?![\p{L}\p{N}])/iu
 /** A request to the reader with no «?»; measured on a day of real AVANCE, it wakes about one in six. */
-const BOARD_ASKS = /(?<![\p{L}\p{N}])(?:necesit[oa]s?|necesitamos|autoriza(?:s|me|lo|la)?|urge|urgente|bloquead[oa]s?|ca[ií]d[oa]s?|no (?:pude|puedo)|confirma(?:s|me|lo|la)?|apru[eé]ba(?:s|me|lo|la)?|requiero|dime|d[ií]game|mergea(?:lo)?|ocupo|tu s[ií]|tu ok)(?![\p{L}\p{N}])/iu
+const BOARD_ASKS = /(?<![\p{L}\p{N}])(?:necesit[oa]s?|necesitamos|autor[ií]za(?:s|me|lo|la)?|urge|urgente|bloquead[oa]s?|ca[ií]d[oa]s?|no (?:pude|puedo)|conf[ií]rma(?:s|me|lo|la)?|apru[eé]ba(?:s|me|lo|la)?|requiero|dime|d[ií]game|merg[eé]a(?:lo)?|ocupo|tu s[ií]|tu ok)(?![\p{L}\p{N}])/iu
 /** Markup and reply prefixes in front of a header: «**», «> », «Re:», «Fwd:». */
 const PREFIX = /^(?:[^\p{L}\p{N}#]+|(?:re|rv|fwd?)\s*:\s*)+/iu
 

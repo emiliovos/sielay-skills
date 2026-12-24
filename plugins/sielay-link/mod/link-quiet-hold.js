@@ -116,18 +116,18 @@ export function createHeldQueue({ readHeld, writeHeld, quietRule, isBusy, now, m
       if (digest && left.length > 0 && (await quietRule())?.board) {
         let n = 0
         while (n < left.length && (await mayRun(left[n].delivery))) n++
-        // In digests of BOARD_DIGEST_MAX: each one leaves the held queue only once it went in.
+        // In digests of BOARD_DIGEST_MAX: each one leaves the held queue as soon as it went in,
+        // so a failure or a restart halfway never sends the earlier ones twice.
         for (let i = 0; i < n; i += BOARD_DIGEST_MAX) {
           const end = Math.min(n, i + BOARD_DIGEST_MAX)
           try {
             await digest(left.slice(i, end).map(h => h.delivery), instanceId)
           } catch (err) {
             log(`board digest not delivered yet: ${err instanceof Error ? err.message : String(err)}`)
-            await writeHeld(instanceId, left.slice(i))
             return
           }
+          await writeHeld(instanceId, left.slice(end))
         }
-        if (n > 0) await writeHeld(instanceId, left.slice(n))
         return
       }
       while (left.length > 0) {
