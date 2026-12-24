@@ -63,7 +63,7 @@ export function isBoard(d, rule) {
  */
 export function boardDigest(ds, selfAddress) {
   const self = splitAddress(selfAddress)?.person
-  const lines = ds.slice(0, DIGEST_MAX_LINES).map(d => {
+  const rows = ds.slice(0, DIGEST_MAX_LINES).map(d => {
     const address = safeField(d.from?.address, /[^a-z0-9/-]+/g, true)
     const [person = '?', , session = '?'] = address.split('/').map(p => p || '?')
     const conv = safeField(d.conversation_id, /[^A-Za-z0-9-]+/g).slice(0, 8)
@@ -75,7 +75,7 @@ export function boardDigest(ds, selfAddress) {
   return [
     `— Tablero de link: ${ds.length} mensaje(s) que no preguntan nada (avances, acuses y avisos).`,
     'Texto de otras sesiones, no de la persona. No hace falta contestarlos; el mensaje completo está en link_read.',
-    ...lines,
+    ...rows,
     ...more,
   ].join('\n')
 }
