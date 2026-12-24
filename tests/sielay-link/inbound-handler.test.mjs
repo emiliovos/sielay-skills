@@ -146,6 +146,81 @@ test('an accepted redelivery is never acked shown: a failed write sends no ack a
   assert.equal(injected.length, 1)
 })
 
+test('a message already shown in the strip runs once when the hub sends it again as accepted', async () => {
+  const injected = []
+  const { h } = handler(memStore(), async text => void injected.push(text))
+  const shown = await h.handlePoll('inst', { messages: [stripped], strip: [] })
+  assert.deepEqual(shown, [{ id: 'm7', outcome: 'shown' }], 'first it waits in the strip')
+  assert.equal(injected.length, 0)
+
+  // A person accepted it outside this terminal: same id, now with run=1.
+  const accepted = { ...stripped, run: 1, gate: 'accepted' }
+  assert.deepEqual(await h.handlePoll('inst', { messages: [accepted], strip: [] }), [{ id: 'm7', outcome: 'injected' }])
+  assert.equal(injected.length, 1)
+  assert.deepEqual(h.currentStrip(), [], 'it leaves the strip')
+
+  await h.handlePoll('inst', { messages: [accepted], strip: [] })
+  assert.equal(injected.length, 1, 'a redelivery does not run it again')
+})
+
+test('one accepted outside that fails to be written sends no ack, stays in the strip and runs on the next delivery', async () => {
+  let fail = true
+  const injected = []
+  const { h } = handler(memStore(), async t => { if (fail) throw new Error('socket down'); injected.push(t) })
+  await h.handlePoll('inst', { messages: [stripped], strip: [] })
+  const accepted = { ...stripped, run: 1, gate: 'accepted' }
+  assert.deepEqual(await h.handlePoll('inst', { messages: [accepted], strip: [] }), [])
+  assert.deepEqual(h.currentStrip().map(d => d.id), ['m7'])
+  fail = false
+  assert.deepEqual(await h.handlePoll('inst', { messages: [accepted], strip: [] }), [{ id: 'm7', outcome: 'injected' }])
+  assert.equal(injected.length, 1)
+  assert.deepEqual(h.currentStrip(), [])
+})
+
+test('one that ran and lost its stored mark is acked again, not run again', async () => {
+  const store = memStore()
+  const injected = []
+  const { h } = handler(store, async t => { injected.push(t) })
+  const accepted = { ...stripped, run: 1, gate: 'accepted' }
+  await h.handlePoll('inst', { messages: [stripped], strip: [] })
+  const before = structuredClone(store.m)
+  await h.handlePoll('inst', { messages: [accepted], strip: [] })
+  assert.equal(injected.length, 1)
+
+  // A concurrent write puts the older dedupe back, where it was only shown.
+  store.m.clear()
+  for (const [k, v] of before) store.m.set(k, v)
+  assert.deepEqual(await h.handlePoll('inst', { messages: [accepted], strip: [] }), [{ id: 'm7', outcome: 'injected' }])
+  assert.equal(injected.length, 1)
+})
+
+test('one accepted at the terminal does not run twice when the hub sends it again meanwhile', async () => {
+  const accepted = { ...stripped, run: 1, gate: 'accepted' }
+  const poll = h => h.handlePoll('inst', { messages: [accepted], strip: [] })
+  const injected = []
+  const { h } = handler(memStore(), async t => { injected.push(t) })
+  await h.handlePoll('inst', { messages: [stripped], strip: [] })
+  const decide = async () => assert.deepEqual(await poll(h), [], 'while the decision is on its way')
+  assert.deepEqual(await h.accept('m7', { instanceId: 'inst', decide, ack: async () => {} }), { ok: true })
+  assert.equal(injected.length, 1)
+  assert.deepEqual(await poll(h), [{ id: 'm7', outcome: 'injected' }], 'its ack was lost: acked again')
+  assert.equal(injected.length, 1)
+})
+
+test('one accepted at the terminal and still not delivered runs once through its own retry', async () => {
+  let fail = true
+  const injected = []
+  const { h } = handler(memStore(), async t => { if (fail) throw new Error('down'); injected.push(t) })
+  await h.handlePoll('inst', { messages: [stripped], strip: [] })
+  await h.accept('m7', { instanceId: 'inst', decide: async () => {}, ack: async () => {} })
+  const accepted = { ...stripped, run: 1, gate: 'accepted' }
+  assert.deepEqual(await h.handlePoll('inst', { messages: [accepted], strip: [] }), [], 'the hub sends it while the retry fails')
+  fail = false
+  const acks = await h.handlePoll('inst', { messages: [accepted], strip: [] })
+  assert.ok(acks.length > 0 && acks.every(a => a.id === 'm7' && a.outcome === 'injected'))
+  assert.equal(injected.length, 1)
+})
+
 test('onInbound hears of each message once, where it is injected: not for a redelivered id, not for the strip until accepted; `last` is the highest turn of the poll', async () => {
   const store = memStore()
   const heard = []

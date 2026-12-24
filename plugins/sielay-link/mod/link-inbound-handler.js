@@ -8,6 +8,8 @@
 // - The run gate reads the mode at the moment of injecting.
 // - A delivery that does not run goes to the strip (ack `shown`); only Accept
 //   runs it: `/decide accepted`, inject, ack `injected`.
+// - One waiting in the strip that the hub sends again as accepted (the person
+//   accepted it outside this terminal) runs here once and leaves the strip.
 // - An accepted message whose delivery failed is kept in the store (key
 //   `accepted.<instance_id>`) and retried on every poll until it lands, so a
 //   reload of the mod (or --resume, same session id) cannot lose it.
@@ -72,6 +74,8 @@ export function createInboundHandler({ store, adapter, readMode, onStrip, onConv
   const accepting = new Set()
   /** Ids decided at this terminal, hidden even while a stale poll still lists them. */
   const decided = new Set()
+  /** Ids written into this session, kept apart from the stored dedupe: a concurrent write there can lose the mark. */
+  const ran = new Set()
   /** First time each strip id was seen, for a stable arrival order. */
   /** @type {Map<string, number>} */
   const arrival = new Map()
@@ -117,9 +121,23 @@ export function createInboundHandler({ store, adapter, readMode, onStrip, onConv
     if (inbox && (await compact())) {
       await inbox.add(instanceId, d)
       await adapter.inject(compactLine(d, selfAddress))
+      ran.add(d.id)
       return
     }
     await adapter.inject(frameInbound(d, { self: selfAddress }))
+    ran.add(d.id)
+  }
+
+  /**
+   * An Accept pressed at this terminal is on its way, waits to be retried or already ran.
+   * The order of the three reads matters: accept() goes from `accepting` to the pending
+   * store to the dedupe, so reading them in that same order cannot miss it in between.
+   * @param {string} instanceId @param {string} id
+   */
+  async function acceptedHere(instanceId, id) {
+    if (accepting.has(id)) return true
+    if ((await readPending(instanceId))[id]) return true
+    return new Map(await readSeen(instanceId)).get(id) === 'injected'
   }
 
   const held = createHeldQueue({ readHeld, writeHeld, quietRule, isBusy, now, log, inject, mayRun: async delivery => shouldInject({ delivery, mode: await readMode() }) })
@@ -172,6 +190,24 @@ export function createInboundHandler({ store, adapter, readMode, onStrip, onConv
       for (const d of batch) {
         if (onConversation) await onConversation(d)
         const prior = seen.get(d.id)
+        if (prior === 'shown' && d.run === 1 && d.gate === 'accepted') {
+          // No ack while this terminal's own Accept has it: that path acks it, and the hub ignores `shown` here.
+          if (await acceptedHere(instanceId, d.id)) continue
+          try {
+            await held.flush(instanceId)
+            // Already ran here and only its stored mark was lost: ack it again, without running it.
+            if (!ran.has(d.id)) await inject(d, instanceId, { last: (seqOf(d) ?? 0) >= (top.get(d.conversation_id) ?? 0) })
+          } catch (err) {
+            log(`accepted ${d.id} not injected: ${err instanceof Error ? err.message : String(err)}`)
+            continue // no ack: the hub's lease redelivers it
+          }
+          seen.set(d.id, 'injected')
+          await remember(instanceId, d.id, 'injected')
+          decided.add(d.id)
+          shownLocally.delete(d.id)
+          acks.push({ id: d.id, outcome: 'injected' })
+          continue
+        }
         if (prior) {
           acks.push({ id: d.id, outcome: prior })
           continue
