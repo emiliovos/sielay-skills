@@ -9,7 +9,7 @@
 //     «recibido», «acuso», «enterado» or «anotado» and that asks for nothing
 //     (no ASKS_FOR word such as «necesito», «autoriza», «falta»).
 // In doubt it wakes: DUDA, DECISIÓN, ALERTA and ENCARGO headers never wait, even behind
-// markup or «Re:» («**ENCARGO #12**»), nor a message with ENCARGO anywhere, nor any
+// markup or «Re:» («**ENCARGO #12**»), nor a first line with ENCARGO anywhere (in an acknowledgement, anywhere in it), nor any
 // message with «?», «¿» or one of the waking words anywhere (asksSomething), nor a
 // `<header> FINAL`. AVISO and the vigia sessions get no exception: their AVANCE waits
 // as any other, and an AVISO can relay an approval. Without «tablero» nothing changes.
@@ -46,7 +46,7 @@ const firstLine = body => lines(body)[0] ?? ''
 const unprefixed = line => line.replace(PREFIX, '')
 
 /** @param {string} body @param {string} first unprefixed @returns {boolean} */
-const isAck = (body, first) => ACK.test(first) && body.trim().length <= ACK_MAX_CHARS && !ASKS_FOR.test(body)
+const isAck = (body, first) => ACK.test(first) && body.trim().length <= ACK_MAX_CHARS && !ASKS_FOR.test(body) && !ORDER_ANYWHERE.test(body)
 
 /**
  * @typedef {import('./link-inbound-framing.js').Delivery} Delivery
@@ -61,7 +61,7 @@ export function isBoard(d, rule) {
   if (!rule?.board || typeof d?.body !== 'string') return false
   const first = firstLine(d.body)
   const bare = unprefixed(first)
-  if (NEVER_WAITS.test(bare) || ORDER_ANYWHERE.test(d.body) || rule.wake.test(first) || asksSomething(d.body)) return false
+  if (NEVER_WAITS.test(bare) || ORDER_ANYWHERE.test(first) || rule.wake.test(first) || asksSomething(d.body)) return false
   return rule.re.test(first) || isAck(d.body, bare)
 }
 
