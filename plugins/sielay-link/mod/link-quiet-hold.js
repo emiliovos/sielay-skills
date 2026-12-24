@@ -11,7 +11,8 @@
 // anywhere in it, in any case («AVANCE final», «AVANCE · FINAL»), wakes the session
 // at once. A request without those words («dime si…», «confirma…») still waits, up
 // to the limit. Without «turno» nothing changes, so a machine that does not set it
-// keeps waking as before.
+// keeps waking as before. SIELAY_LINK_QUIET_MAX_MIN=tablero is the board mode
+// (link-board.js): more kinds wait, even inside a turn, and go in as one digest.
 // Pure (no `$`): the store, the clock and the delivery are injected.
 
 import { parseSendHeaders } from './link-send-headers.js'
@@ -24,6 +25,12 @@ export const UNTIL_TURN = 'turno'
 /** Hours an AVANCE may wait in the inbox mode before it goes in on its own. */
 export const UNTIL_TURN_MAX_H = 4
 
+/** The value of SIELAY_LINK_QUIET_MAX_MIN that turns the board mode on (link-board.js). */
+export const BOARD = 'tablero'
+
+/** Minutes the oldest message may wait on the board before the digest opens a turn. */
+export const BOARD_MAX_MIN = 60
+
 const ASKS = /[?¿]|(?<![\p{L}\p{N}])(?:DUDAS?|ALERTAS?|DECISI[OÓ]N|DECISIONES|FINAL)(?![\p{L}\p{N}])/iu
 
 /**
@@ -35,21 +42,23 @@ export function asksSomething(body) {
 }
 
 /**
- * @typedef {{ re: RegExp, wake: RegExp, maxMs: number, untilTurn?: boolean }} QuietRule
+ * @typedef {{ re: RegExp, wake: RegExp, maxMs: number, untilTurn?: boolean, board?: boolean }} QuietRule
  * @typedef {import('./link-inbound-framing.js').Delivery} Delivery
  * @typedef {import('./link-inbound-store.js').HeldMessage} HeldMessage
  */
 
 /**
  * @param {string | undefined | null} spec the headers variable
- * @param {string | undefined | null} [maxMin] the minutes variable; «turno» is the inbox mode, anything else but a positive number means the default
+ * @param {string | undefined | null} [maxMin] the minutes variable; «turno» is the inbox mode, «tablero» the board mode, anything else but a positive number means the default
  * @returns {QuietRule | null} the rule, or null when nothing is held
  */
 export function parseQuietRule(spec, maxMin) {
   const rule = parseSendHeaders(spec)
   if (!rule) return null
   const wake = new RegExp(`${rule.re.source}\\s+FINAL(?![\\p{L}\\p{N}])`, 'u')
-  if (String(maxMin ?? '').trim().toLowerCase() === UNTIL_TURN) return { re: rule.re, wake, maxMs: UNTIL_TURN_MAX_H * 3_600_000, untilTurn: true }
+  const mode = String(maxMin ?? '').trim().toLowerCase()
+  if (mode === BOARD) return { re: rule.re, wake, maxMs: BOARD_MAX_MIN * 60_000, untilTurn: true, board: true }
+  if (mode === UNTIL_TURN) return { re: rule.re, wake, maxMs: UNTIL_TURN_MAX_H * 3_600_000, untilTurn: true }
   const minutes = Number(maxMin)
   return {
     re: rule.re,
@@ -78,10 +87,11 @@ export function isQuiet(body, rule) {
  *   now: () => number | Promise<number>,
  *   mayRun: (d: Delivery) => Promise<boolean>,
  *   inject: (d: Delivery, instanceId: string) => Promise<void>,
+ *   digest?: (ds: Delivery[], instanceId: string) => Promise<void>,
  *   log: (msg: string) => void,
- * }} deps
+ * }} deps `digest` delivers in the board mode: all that may run, in one go
  */
-export function createHeldQueue({ readHeld, writeHeld, quietRule, isBusy, now, mayRun, inject, log }) {
+export function createHeldQueue({ readHeld, writeHeld, quietRule, isBusy, now, mayRun, inject, digest, log }) {
   /** Polls and turn starts overlap: the list is touched one at a time, so nothing goes in twice. */
   /** @type {Promise<unknown>} */
   let queue = Promise.resolve()
@@ -100,6 +110,19 @@ export function createHeldQueue({ readHeld, writeHeld, quietRule, isBusy, now, m
   function flush(instanceId) {
     return oneAtATime(async () => {
       const left = await readHeld(instanceId)
+      if (digest && left.length > 0 && (await quietRule())?.board) {
+        let n = 0
+        while (n < left.length && (await mayRun(left[n].delivery))) n++
+        if (n === 0) return
+        try {
+          await digest(left.slice(0, n).map(h => h.delivery), instanceId)
+        } catch (err) {
+          log(`board digest not delivered yet: ${err instanceof Error ? err.message : String(err)}`)
+          return
+        }
+        await writeHeld(instanceId, left.slice(n))
+        return
+      }
       while (left.length > 0) {
         const { delivery } = left[0]
         if (!(await mayRun(delivery))) return
@@ -153,7 +176,8 @@ export function createHeldQueue({ readHeld, writeHeld, quietRule, isBusy, now, m
       const [oldest] = await readHeld(instanceId)
       if (!oldest) return
       const rule = await quietRule()
-      if (isBusy() || !rule || (await now()) - oldest.at >= rule.maxMs) await flush(instanceId)
+      // The board waits for a turn start even inside a turn: a poll would otherwise send a digest per message.
+      if ((isBusy() && !rule?.board) || !rule || (await now()) - oldest.at >= rule.maxMs) await flush(instanceId)
     },
   }
 }
