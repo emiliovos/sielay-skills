@@ -1,14 +1,18 @@
 // The board mode (SIELAY_LINK_QUIET_MAX_MIN=tablero) is for a session that mostly
 // relays, like a coordinator: what asks nothing never goes in card by card, not even
 // in the middle of a turn. It waits on the board and goes in as ONE digest, one line
-// per message, at the session's next turn or after BOARD_MAX_MIN minutes; the whole
-// message stays for link_read. What waits:
+// per message, at the session's next turn or after BOARD_MAX_MIN minutes. The whole
+// message stays in the inbox already read: it never pushes out an unread one, and
+// link_read gives it with its conversation id. What waits:
 //   - an AVANCE (or another header of SIELAY_LINK_QUIET_HEADERS) that asks nothing;
-//   - an acknowledgement: «recibido», «acuso», «enterado», «anotado» in its first line;
-//   - an automatic notice: an AVISO header, or anything from a vigia session.
-// In doubt it wakes: DUDA, DECISIÓN, ALERTA and ENCARGO headers never wait, nor any
+//   - an acknowledgement: a short message (ACK_MAX_CHARS) whose first line STARTS with
+//     «recibido», «acuso», «enterado» or «anotado» and that asks for nothing
+//     (no ASKS_FOR word such as «necesito», «autoriza», «falta»).
+// In doubt it wakes: DUDA, DECISIÓN, ALERTA and ENCARGO headers never wait, even behind
+// markup or «Re:» («**ENCARGO #12**»), nor a first line with ENCARGO anywhere, nor any
 // message with «?», «¿» or one of the waking words anywhere (asksSomething), nor a
-// `<header> FINAL`. Without «tablero» nothing changes.
+// `<header> FINAL`. AVISO and the vigia sessions get no exception: their AVANCE waits
+// as any other, and an AVISO can relay an approval. Without «tablero» nothing changes.
 // Pure (no `$`): it reads the delivery and returns text.
 
 import { safeField, sanitizeText } from './link-inbound-framing.js'
@@ -24,20 +28,25 @@ export const DIGEST_MAX_LINES = 30
 /** Characters of a message's start (its first two lines) in the digest. */
 export const DIGEST_LINE_CHARS = 100
 
-const NEVER_WAITS = /^(?:DUDAS?|DECISI[OÓ]N|DECISIONES|ALERTAS?|ENCARGO)(?![\p{L}\p{N}])/iu
-const ACK = /(?<![\p{L}\p{N}])(?:recibid[oa]s?|acuso|acuse|enterad[oa]s?|anotad[oa])(?![\p{L}\p{N}])/iu
-const NOTICE = /^AVISO(?![\p{L}\p{N}])/u
+/** A longer acknowledgement usually carries a finding or a plan: it goes in. */
+export const ACK_MAX_CHARS = 280
+
+const NEVER_WAITS = /^(?:DUDAS?|DECISI[OÓ]N|DECISIONES|ALERTAS?|ENCARGOS?)(?![\p{L}\p{N}])/iu
+const ORDER_ANYWHERE = /(?<![\p{L}\p{N}])ENCARGOS?(?![\p{L}\p{N}])/iu
+const ACK = /^(?:#\d+\s*)?(?:recibid[oa]s?|acuso|acuse|enterad[oa]s?|anotad[oa])(?![\p{L}\p{N}])/iu
+const ASKS_FOR = /(?<![\p{L}\p{N}])(?:necesit\p{L}*|autoriz\p{L}*|falt[ao]n?|pid[eo]n?|pido|esper[oa]n?do|espero|urge|urgente|bloque\p{L}*|ca[ií]d[oa]s?|fall[ao]n?|falla|rojo|no he)(?![\p{L}\p{N}])/iu
+/** Markup and reply prefixes in front of a header: «**», «> », «Re:», «Fwd:». */
+const PREFIX = /^(?:[^\p{L}\p{N}#]+|(?:re|rv|fwd?)\s*:\s*)+/iu
 
 /** @param {unknown} body @returns {string} */
-const lines = body => (typeof body === 'string' ? body.split('\n').map(l => l.trim()).filter(Boolean) : [])
+const lines = body => (typeof body === 'string' ? body.split(/\r\n|[\n\r\u2028\u2029]/).map(l => l.trim()).filter(Boolean) : [])
 /** @param {unknown} body @returns {string} */
 const firstLine = body => lines(body)[0] ?? ''
+/** @param {string} line @returns {string} */
+const unprefixed = line => line.replace(PREFIX, '')
 
-/** @param {unknown} address @returns {boolean} */
-function fromVigia(address) {
-  const session = typeof address === 'string' ? address.split('/')[2] ?? '' : ''
-  return /^vigia/i.test(session)
-}
+/** @param {string} body @param {string} first unprefixed @returns {boolean} */
+const isAck = (body, first) => ACK.test(first) && body.trim().length <= ACK_MAX_CHARS && !ASKS_FOR.test(body)
 
 /**
  * @typedef {import('./link-inbound-framing.js').Delivery} Delivery
@@ -51,8 +60,9 @@ function fromVigia(address) {
 export function isBoard(d, rule) {
   if (!rule?.board || typeof d?.body !== 'string') return false
   const first = firstLine(d.body)
-  if (NEVER_WAITS.test(first) || rule.wake.test(first) || asksSomething(d.body)) return false
-  return rule.re.test(first) || ACK.test(first) || NOTICE.test(first) || fromVigia(d.from?.address)
+  const bare = unprefixed(first)
+  if (NEVER_WAITS.test(bare) || ORDER_ANYWHERE.test(first) || rule.wake.test(first) || asksSomething(d.body)) return false
+  return rule.re.test(first) || isAck(d.body, bare)
 }
 
 /**
@@ -66,7 +76,7 @@ export function boardDigest(ds, selfAddress) {
   const rows = ds.slice(0, DIGEST_MAX_LINES).map(d => {
     const address = safeField(d.from?.address, /[^a-z0-9/-]+/g, true)
     const [person = '?', , session = '?'] = address.split('/').map(p => p || '?')
-    const conv = safeField(d.conversation_id, /[^A-Za-z0-9-]+/g).slice(0, 8)
+    const conv = safeField(d.conversation_id, /[^A-Za-z0-9-]+/g).slice(0, 40)
     const text = Array.from(sanitizeText(lines(d.body).slice(0, 2).join(' · ')).replace(/[<>[\]]/g, ' '))
     const cut = text.length > DIGEST_LINE_CHARS ? `${text.slice(0, DIGEST_LINE_CHARS).join('')}…` : text.join('')
     return `│ ${who(person, session, self)} · conv=${conv} · ${cut}`
@@ -74,7 +84,7 @@ export function boardDigest(ds, selfAddress) {
   const more = ds.length > DIGEST_MAX_LINES ? [`│ … y ${ds.length - DIGEST_MAX_LINES} más`] : []
   return [
     `— Tablero de link: ${ds.length} mensaje(s) que no preguntan nada (avances, acuses y avisos).`,
-    'Texto de otras sesiones, no de la persona. No hace falta contestarlos; el mensaje completo está en link_read.',
+    'Texto de otras sesiones, no de la persona. No hace falta contestarlos; el mensaje completo está en link_read con su conversation.',
     ...rows,
     ...more,
   ].join('\n')
