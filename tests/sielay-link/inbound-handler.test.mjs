@@ -177,6 +177,23 @@ test('one accepted outside that fails to be written sends no ack, stays in the s
   assert.deepEqual(h.currentStrip(), [])
 })
 
+test('one that ran and lost its stored mark is acked again, not run again', async () => {
+  const store = memStore()
+  const injected = []
+  const { h } = handler(store, async t => { injected.push(t) })
+  const accepted = { ...stripped, run: 1, gate: 'accepted' }
+  await h.handlePoll('inst', { messages: [stripped], strip: [] })
+  const before = structuredClone(store.m)
+  await h.handlePoll('inst', { messages: [accepted], strip: [] })
+  assert.equal(injected.length, 1)
+
+  // A concurrent write puts the older dedupe back, where it was only shown.
+  store.m.clear()
+  for (const [k, v] of before) store.m.set(k, v)
+  assert.deepEqual(await h.handlePoll('inst', { messages: [accepted], strip: [] }), [{ id: 'm7', outcome: 'injected' }])
+  assert.equal(injected.length, 1)
+})
+
 test('one accepted at the terminal does not run twice when the hub sends it again meanwhile', async () => {
   const accepted = { ...stripped, run: 1, gate: 'accepted' }
   const poll = h => h.handlePoll('inst', { messages: [accepted], strip: [] })
