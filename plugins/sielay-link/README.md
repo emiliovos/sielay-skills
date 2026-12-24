@@ -109,6 +109,12 @@ Para que el modelo las use sin preguntarte cada vez, agrégalas a `permissions.a
 { "permissions": { "allow": ["mcp__sielay-link__link_send", "mcp__sielay-link__link_reply", "mcp__sielay-link__link_peers", "mcp__sielay-link__link_read", "mcp__sielay-link__link_build_stage", "mcp__sielay-link__link_watch"] } }
 ```
 
+## Novedades de la 1.31.0
+
+- **Un mensaje de la franja aceptado fuera de la terminal ya corre:** si el hub vuelve a mandar como aceptado uno que esta terminal ya había mostrado en la franja, el plugin lo entrega una sola vez, lo confirma `injected` y lo saca de la franja. Antes contestaba `shown`, el hub lo reintentaba y acababa como no entregado. Si ya lo aceptaste en la terminal, ese camino lo entrega y este no lo repite.
+- **Lo que no cambia:** solo cuenta lo que el hub marca como aceptado por una persona. Lo demás sigue esperando en la franja.
+- **Para tomarla:** `claude plugin update sielay-link@sielay` y `/reload-plugins` en cada sesión abierta (o reiniciarla), cuando el `ref` del marketplace apunte a esta versión.
+
 ## Novedades de la 1.30.1
 
 - **Una `DECISIÓN` tras una viñeta numerada o un «Re:» se niega:** `1. DECISIÓN #3`, `2) DECISIÓN #3`, `Re: DECISIÓN #3`, `RV:` y `Fwd:` salían con `MENSAJE` delante y el freno del checkpoint no las reclamaba, así que la decisión se perdía en el `/clear`. Ahora se niegan con el mismo aviso que las demás formas. Una línea que empieza con otro encabezado y menciona una decisión (`AVANCE sobre la DECISIÓN #8697`) sale igual que antes, y una que la menciona a media frase sin encabezado (`Te confirmo la DECISIÓN #5`) sigue saliendo con `MENSAJE`.
