@@ -9,7 +9,8 @@
 // held, opening a turn, so nothing stays unread with no trace). Only one that asks
 // nothing waits: a «?» or «¿», or DUDA(S), ALERTA(S), DECISIÓN/DECISIONES or FINAL
 // anywhere in it, in any case («AVANCE final», «AVANCE · FINAL»), wakes the session
-// at once. A request without those words («dime si…», «confirma…») still waits, up
+// at once. So does ENCARGO(S), in capitals only: «encargo» is an everyday word in a
+// progress note. A request without those words («dime si…», «confirma…») still waits, up
 // to the limit. Without «turno» nothing changes, so a machine that does not set it
 // keeps waking as before.
 // Pure (no `$`): the store, the clock and the delivery are injected.
@@ -25,13 +26,14 @@ export const UNTIL_TURN = 'turno'
 export const UNTIL_TURN_MAX_H = 4
 
 const ASKS = /[?¿]|(?<![\p{L}\p{N}])(?:DUDAS?|ALERTAS?|DECISI[OÓ]N|DECISIONES|FINAL)(?![\p{L}\p{N}])/iu
+const ASSIGNS = /(?<![\p{L}\p{N}])ENCARGOS?(?![\p{L}\p{N}])/u
 
 /**
- * In doubt it wakes: a question mark, one of the waking headers (or its plural) or FINAL anywhere, in any case.
+ * In doubt it wakes: a question mark, one of the waking headers (or its plural) or FINAL anywhere, in any case, or ENCARGO in capitals.
  * @param {unknown} body @returns {boolean} whether the message asks or warns about something
  */
 export function asksSomething(body) {
-  return typeof body !== 'string' || ASKS.test(body)
+  return typeof body !== 'string' || ASKS.test(body) || ASSIGNS.test(body)
 }
 
 /**
