@@ -25,6 +25,7 @@ import { shouldInject, onStripAccept, onStripReject } from './link-run-gate.js'
 import { createInboundStore } from './link-inbound-store.js'
 import { compactLine } from './link-inbox.js'
 import { createHeldQueue, isQuiet } from './link-quiet-hold.js'
+import { boardDigest, isBoard } from './link-board.js'
 import { seqOf } from './link-threads.js'
 
 /** The hub lists at most this many strip items, the newest ones. */
@@ -122,7 +123,28 @@ export function createInboundHandler({ store, adapter, readMode, onStrip, onConv
     await adapter.inject(frameInbound(d, { self: selfAddress }))
   }
 
-  const held = createHeldQueue({ readHeld, writeHeld, quietRule, isBusy, now, log, inject, mayRun: async delivery => shouldInject({ delivery, mode: await readMode() }) })
+  /**
+   * The board mode: every message is registered and kept for link_read, and the session
+   * gets one digest. Without an inbox nothing could read them later, so they go in whole.
+   * @param {Delivery[]} ds @param {string} instanceId
+   */
+  async function digest(ds, instanceId) {
+    if (!inbox) {
+      for (const d of ds) await adapter.inject(frameInbound(d, { self: selfAddress }))
+      return
+    }
+    for (const d of ds) {
+      try {
+        await onInbound?.(d, { last: true })
+      } catch (err) {
+        log(`thread registry skipped ${d.id}: ${err instanceof Error ? err.message : String(err)}`)
+      }
+      await inbox.add(instanceId, d, { read: true })
+    }
+    await adapter.inject(boardDigest(ds, selfAddress))
+  }
+
+  const held = createHeldQueue({ readHeld, writeHeld, quietRule, isBusy, now, log, inject, digest, mayRun: async delivery => shouldInject({ delivery, mode: await readMode() }) })
 
   return {
     currentStrip,
@@ -180,7 +202,8 @@ export function createInboundHandler({ store, adapter, readMode, onStrip, onConv
         let outcome = 'shown'
         if (shouldInject({ delivery: d, mode: await readMode() })) {
           try {
-            if (!isBusy() && isQuiet(d.body, await quietRule())) {
+            const rule = await quietRule()
+            if (rule?.board ? isBoard(d, rule, selfAddress) : !isBusy() && isQuiet(d.body, rule)) {
               await held.add(instanceId, d)
               seen.set(d.id, 'injected')
               await remember(instanceId, d.id, 'injected')
