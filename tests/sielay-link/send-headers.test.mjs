@@ -47,6 +47,25 @@ test('con la variable sin acento, DECISION #k sale y DECISION sin número se nie
   assert.ok(applySendHeader('DECISIÓN sí', plain).deny)
 })
 
+test('DECISION #k sin acento sale con la variable con acento, y al revés, porque el freno reclama las dos', () => {
+  for (const t of ['DECISION #7 x', 'DECISION#7']) assert.deepEqual(applySendHeader(t, rule), { text: t, notice: null }, t)
+  const plain = parseSendHeaders('DECISION #k|AVANCE', { builtIn: true })
+  assert.deepEqual(applySendHeader('DECISIÓN #3 va', plain), { text: 'DECISIÓN #3 va', notice: null })
+  assert.ok(applySendHeader('DECISION #3', parseSendHeaders('AVANCE', { builtIn: true })).deny, 'sin DECISIÓN en la variable se sigue negando')
+})
+
+test('una DECISIÓN tras una viñeta numerada o un «Re:» se niega en vez de salir con MENSAJE', () => {
+  for (const t of ['1. DECISIÓN #3 va', '2) DECISIÓN #3', 'Re: DECISIÓN #3', 'RE:DECISIÓN #3', 'Fwd: Re: DECISIÓN #3', 'RV: decisión sí']) {
+    const r = applySendHeader(t, rule)
+    assert.match(r.deny ?? '', /`DECISIÓN #k` al principio de la primera línea/, t)
+    assert.equal(r.text, t, t)
+  }
+  for (const t of ['1. Indecisión', 'Re: hola', 'Re: DECISIONES del día', 'Te confirmo la DECISIÓN #5']) {
+    assert.equal(applySendHeader(t, rule).text, `${NEUTRAL_HEADER}\n${t}`, t)
+  }
+  assert.deepEqual(applySendHeader('AVANCE sobre la DECISIÓN #8697', rule), { text: 'AVANCE sobre la DECISIÓN #8697', notice: null })
+})
+
 test('sin DECISIÓN en la variable, una DECISIÓN se niega como en la 1.23.0', () => {
   assert.ok(applySendHeader('DECISIÓN #3 va', parseSendHeaders('AVANCE', { builtIn: true })).deny)
 })

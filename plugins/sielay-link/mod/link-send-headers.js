@@ -3,7 +3,7 @@
 // Ej.: SIELAY_LINK_SEND_HEADERS='DECISIÓN #k|AVANCE|ALERTA|DUDA #k'. Vacía o ausente: el texto sale tal cual.
 // En link_send (builtIn) el número es opcional, salvo en DECISIÓN: el freno del checkpoint solo reclama
 // una primera línea que empieza con `DECISIÓN #k` (o `DECISION #k`) en mayúsculas, sin nada delante. Toda
-// otra forma de DECISIÓN (sin número, con markdown, cita o emoji delante, en minúsculas, sin acento o con
+// otra forma de DECISIÓN (sin número, con markdown, cita, emoji, viñeta o «Re:» delante, en minúsculas o con
 // el acento suelto) se niega, porque el freno no la vería y la decisión se perdería en el /clear.
 // La regla de espera lee la variable sola y pide el número, con un espacio antes del #, como en la 1.23.0.
 // ENCARGO #k vale siempre que la regla esté puesta: quien encarga primero no tiene número.
@@ -18,10 +18,15 @@ const escape = (/** @type {string} */ s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\
 const END = '(?![\\p{L}\\p{N}])'
 const NUMBER = `\\s*#\\d+${END}`
 const NUMBER_SPACED = `\\s+#\\d+${END}`
-// Cualquier DECISIÓN al principio de la primera línea, aunque lleve signos delante o el acento suelto.
-const ANY_DECISION = /^[^\p{L}\p{N}]*decisi(?:ó|o\u0301?)n(?![\p{L}\p{N}])/iu
-// La única que el freno del checkpoint reconoce y reclama.
+// Cualquier DECISIÓN al principio de la primera línea, aunque lleve signos, una viñeta numerada («1.», «2)»)
+// o una marca de respuesta («Re:», «RV:», «Fwd:») delante, o el acento suelto. Sin esos prefijos, «1. DECISIÓN #3»
+// y «Re: DECISIÓN #3» salían con MENSAJE y el freno no las reclamaba.
+const ANY_DECISION = /^(?:[^\p{L}\p{N}]|\d+[.)]|(?:re|rv|fwd?):)*decisi(?:ó|o\u0301?)n(?![\p{L}\p{N}])/iu
+// La única que el freno del checkpoint reconoce y reclama, con o sin acento.
 const CLAIMABLE_DECISION = new RegExp(`^DECISI[ÓO]N${NUMBER}`, 'u')
+// DECISIÓN #k y DECISION #k son el mismo encabezado: basta que la variable traiga una de las dos grafías.
+const allowsDecision = (/** @type {string} */ first, /** @type {HeaderRule} */ rule) =>
+  CLAIMABLE_DECISION.test(first) && ['DECISIÓN', 'DECISION'].some(w => rule.re.test(first.replace(/^DECISI[ÓO]N/u, w)))
 const NEUTRAL_FIRST = new RegExp(`^${NEUTRAL_HEADER}${END}`, 'u')
 
 /**
@@ -54,7 +59,8 @@ export function applySendHeader(text, rule) {
   const body = String(text)
   if (!rule) return { text: body, notice: null }
   const first = body.split('\n').map(l => l.trim()).find(Boolean) ?? ''
-  if (ANY_DECISION.test(first) && !(CLAIMABLE_DECISION.test(first) && rule.re.test(first))) {
+  if (ANY_DECISION.test(first)) {
+    if (allowsDecision(first, rule)) return { text: body, notice: null }
     return {
       text: body,
       notice: null,
