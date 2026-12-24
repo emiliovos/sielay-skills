@@ -73,12 +73,16 @@ export function createInbox(store, now) {
   const save = (instanceId, entries) => store.set(`inbox.${instanceId}`, trim(entries))
 
   return {
-    /** @param {string} instanceId @param {Delivery} d */
-    add(instanceId, d) {
+    /**
+     * `read` stores it as already read: a board message, whose line the session
+     * got in a digest, must not push out an unread one nor come back in link_read.
+     * @param {string} instanceId @param {Delivery} d @param {{ read?: boolean }} [opts]
+     */
+    add(instanceId, d, { read = false } = {}) {
       return serial(async () => {
         written.add(instanceId)
         const entries = (await load(instanceId)).filter(e => e.d.id !== d.id)
-        entries.push({ d, at: await now(), read: false })
+        entries.push({ d, at: await now(), read })
         await save(instanceId, entries)
       })
     },

@@ -1,8 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createInboundHandler } from '../../plugins/sielay-link/mod/link-inbound-handler.js'
-import { createInbox } from '../../plugins/sielay-link/mod/link-inbox.js'
-import { BOARD_MAX_MIN, DIGEST_MAX_LINES, boardDigest, isBoard } from '../../plugins/sielay-link/mod/link-board.js'
+import { INBOX_MAX, createInbox } from '../../plugins/sielay-link/mod/link-inbox.js'
+import { ACK_MAX_CHARS, BOARD_MAX_MIN, DIGEST_MAX_LINES, boardDigest, isBoard } from '../../plugins/sielay-link/mod/link-board.js'
 import { parseQuietRule } from '../../plugins/sielay-link/mod/link-quiet-hold.js'
 
 const MIN = 60_000
@@ -18,13 +18,14 @@ const message = (body, from = 'emilio/vps-sielay/sielay-3', conv = 'c1') =>
   ({ id: `m${++seq}`, conversation_id: conv, turn: 1, max_turns: 10, from: { address: from }, body, run: 1, gate: 'auto' })
 
 /** A session in the board mode; `busy` and `clock` are the test's to move. */
-function session(maxMin = 'tablero', { withInbox = true } = {}) {
+function session(maxMin = 'tablero', { withInbox = true, compact = false } = {}) {
   const store = memStore()
   const s = { injected: [], busy: false, clock: 0, registered: [] }
   s.inbox = withInbox ? createInbox(store, () => s.clock) : undefined
   s.h = createInboundHandler({
     store,
     inbox: s.inbox,
+    compact: async () => compact,
     adapter: { inject: async text => void s.injected.push(text) },
     readMode: async () => ({ mode: 'bypassPermissions', fresh: true }),
     onStrip: async () => {},
@@ -44,11 +45,72 @@ test('the rule: «tablero» is the board mode, with its own limit', () => {
   assert.equal(parseQuietRule('', 'tablero'), null)
 })
 
-test('what waits: an AVANCE that asks nothing, an acknowledgement, an AVISO and a vigia notice', () => {
+test('what waits: an AVANCE that asks nothing and a short acknowledgement', () => {
   assert.ok(isBoard(message('AVANCE\nPR #12 en verde, sha abc123'), board))
   assert.ok(isBoard(message('Recibido #9066, empiezo'), board))
-  assert.ok(isBoard(message('AVISO del CI: run 55 verde'), board))
-  assert.ok(isBoard(message('listo para clear', 'emilio/vps-sielay/vigia'), board))
+  assert.ok(isBoard(message('#5756 recibida.'), board))
+  assert.ok(isBoard(message('AVANCE limpiada sielay-3 (checkpoint 12:10)', 'emilio/vps-sielay/vigia'), board))
+})
+
+test('an acknowledgement waits only when the line starts with it, it is short and asks for nothing', () => {
+  for (const body of [
+    'No he recibido tu ok para encolar',
+    'Recibido. Necesito que autorices el deploy',
+    'Enterado; falta el sí de Eduardo',
+    'Anotado, pero el CI está en rojo',
+    `Enterado. ${'detalle '.repeat(ACK_MAX_CHARS / 8)}`,
+  ]) assert.equal(isBoard(message(body), board), false, body)
+})
+
+test('AVISO and the vigia sessions get no exception', () => {
+  assert.equal(isBoard(message('AVISO: producción caída'), board), false)
+  assert.equal(isBoard(message('AVISO (relevo de un sí de Eduardo)'), board), false)
+  assert.equal(isBoard(message('BLOQUEO disco lleno', 'emilio/vps-sielay/vigia'), board), false)
+  assert.equal(isBoard(message('listo para clear', 'emilio/vps-sielay/vigia'), board), false)
+})
+
+test('an ENCARGO never waits: behind markup, behind «Re:», with «recibido», from a vigia, or anywhere in the first line', () => {
+  for (const [body, from] of [
+    ['**ENCARGO #12** haz el PR'],
+    ['Re: ENCARGO #12, va el plan'],
+    ['> DUDA #3 1) sí 2) no'],
+    ['ENCARGO #12\nrecibido tu plan'],
+    ['Recibido, te paso el ENCARGO #13'],
+    ['ENCARGO #14 limpieza', 'emilio/vps-sielay/vigia'],
+  ]) assert.equal(isBoard(message(body, from), board), false, body)
+})
+
+test('the digest cuts lines at \\r, U+2028 and U+2029 too', () => {
+  for (const sep of ['\r', '\u2028', '\u2029']) {
+    const text = boardDigest([message(`AVANCE${sep}uno${sep}dos`)], 'emilio/vps-sielay/coordinador')
+    assert.match(text, /AVANCE · uno/, JSON.stringify(sep))
+    assert.doesNotMatch(text, /dos|[\u2028\u2029\r]/, JSON.stringify(sep))
+  }
+})
+
+test('more board messages than the inbox holds never push out an unread DUDA, and do not come back in link_read', async () => {
+  const s = session('tablero', { compact: true })
+  s.busy = true
+  await s.poll(message('DUDA #4\n1) sí 2) no', 'emilio/vps-sielay/sielay-3', 'cduda'))
+  await s.poll(...Array.from({ length: INBOX_MAX + 5 }, (_, i) => message(`AVANCE\nPR #${i} en verde`, 'emilio/vps-sielay/sielay-3', `c${i}`)))
+  await s.h.onTurnStart()
+  const unread = await s.inbox.take('inst')
+  assert.deepEqual(unread.map(d => d.conversation_id), ['cduda'])
+})
+
+test('a failed digest keeps the messages held for the next turn', async () => {
+  const s = session()
+  let fail = true
+  s.busy = true
+  await s.poll(message('AVANCE\nPR #12 en verde'))
+  const orig = s.injected.push.bind(s.injected)
+  s.injected.push = text => { if (fail) throw new Error('down'); return orig(text) }
+  await s.h.onTurnStart()
+  assert.equal(s.injected.length, 0)
+  fail = false
+  await s.h.onTurnStart()
+  assert.equal(s.injected.length, 1)
+  assert.match(s.injected[0], /PR #12 en verde/)
 })
 
 test('what never waits: DUDA, DECISIÓN, ALERTA, ENCARGO, a question, a waking word and FINAL', () => {
@@ -88,7 +150,8 @@ test('the whole message stays for link_read and its thread is registered', async
   await s.poll(m)
   await s.h.onTurnStart()
   assert.deepEqual(s.registered, [m.id])
-  const [read] = await s.inbox.take('inst')
+  assert.deepEqual(await s.inbox.take('inst'), [], 'already read: link_read without a conversation does not repeat it')
+  const [read] = await s.inbox.take('inst', m.conversation_id)
   assert.equal(read.body, m.body)
   assert.match(s.injected[0], /AVANCE · PR #12 en verde/, 'the header alone says nothing: the second line joins it')
   assert.doesNotMatch(s.injected[0], /run 77/, 'only the first two lines go in the digest')

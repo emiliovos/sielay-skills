@@ -89,7 +89,7 @@ Si otra carpeta ya usa ese nombre y está en línea, el hub te asigna `nombre-2`
 | `SIELAY_LINK_SEND_HEADERS=…` | Encabezados de la primera línea de cada `link_send`; sin uno, sale con «MENSAJE» y avisa (ver «Novedades de la 1.30.0») |
 | `SIELAY_LINK_QUIET_HEADERS=…` | Los mensajes con esos encabezados no despiertan a una sesión ociosa: esperan su siguiente turno o el máximo (ver «Novedades de la 1.15.0») |
 | `SIELAY_LINK_ROLE=…` / `SIELAY_LINK_OWNER=…` | Rol y dueño de esta sesión; ganan sobre los del `.claude/sielay-link.json` (ver «Rol y dueño») |
-| `SIELAY_LINK_QUIET_MAX_MIN=…` | Minutos máximos de esa espera; 10 por omisión. Con `turno` (modo bandeja) solo espera el mensaje que no pregunta: un «?» o «¿», o DUDA(S), ALERTA(S), DECISIÓN/DECISIONES o FINAL en cualquier parte del texto, en mayúsculas o minúsculas, lo despierta en el momento. El que espera entra con el siguiente turno o a las 4 h, lo que pase antes. Una petición sin esas palabras («dime si...», «confirma...») también espera, hasta ese tope. Con `tablero` (modo tablero, para una sesión que reparte, como el coordinador) esperan además los acuses («recibido», «acuso», «enterado», «anotado» en la primera línea), los `AVISO` y lo que manda una sesión `vigia*`, y esperan aunque la sesión esté en un turno. No entran uno por uno: entran en un solo resumen, una línea por mensaje (sus dos primeras líneas, cortadas), con el siguiente turno o a los 60 min. El mensaje completo queda en `link_read`. Los encabezados DUDA, DECISIÓN, ALERTA y ENCARGO nunca esperan |
+| `SIELAY_LINK_QUIET_MAX_MIN=…` | Minutos máximos de esa espera; 10 por omisión. Con `turno` (modo bandeja) solo espera el mensaje que no pregunta: un «?» o «¿», o DUDA(S), ALERTA(S), DECISIÓN/DECISIONES o FINAL en cualquier parte del texto, en mayúsculas o minúsculas, lo despierta en el momento. El que espera entra con el siguiente turno o a las 4 h, lo que pase antes. Una petición sin esas palabras («dime si...», «confirma...») también espera, hasta ese tope. Con `tablero` (modo tablero, para una sesión que reparte, como el coordinador) esperan además los acuses cortos (hasta 280 caracteres, que empiezan con «recibido», «acuso», «enterado» o «anotado» y no piden nada: sin «necesito», «autoriza», «falta» ni parecidas), y esperan aunque la sesión esté en un turno. `AVISO` y las sesiones `vigia*` no tienen excepción. No entran uno por uno: entran en un solo resumen, una línea por mensaje (sus dos primeras líneas, cortadas), con el siguiente turno o a los 60 min. El mensaje completo queda en el buzón ya leído, con `link_read` y su `conversation`, y nunca desplaza a uno sin leer. Los encabezados DUDA, DECISIÓN, ALERTA y ENCARGO nunca esperan, tampoco tras marcas o «Re:» («**ENCARGO #12**»), ni una primera línea con ENCARGO en cualquier parte |
 | `SIELAY_LINK_FULL=1` | Un mensaje entra como la tarjeta completa, como antes de la 1.10.0, en vez de la línea «📨 mensaje de …» (ver «Cómo entra un mensaje») |
 | `/link peers` | Tu dirección y las sesiones con las que puedes hablar (solo pares) |
 | `/link pair <slot>` | Empareja la máquina |
@@ -108,6 +108,12 @@ Para que el modelo las use sin preguntarte cada vez, agrégalas a `permissions.a
 ```json
 { "permissions": { "allow": ["mcp__sielay-link__link_send", "mcp__sielay-link__link_reply", "mcp__sielay-link__link_peers", "mcp__sielay-link__link_read", "mcp__sielay-link__link_build_stage", "mcp__sielay-link__link_watch"] } }
 ```
+
+## Novedades de la 1.31.0
+
+- **Modo tablero, con interruptor:** `SIELAY_LINK_QUIET_MAX_MIN=tablero` lleva al tablero los AVANCE sin pregunta y los acuses cortos que no piden nada, también dentro de un turno, y los entrega en un resumen de una línea por mensaje, con su `conversation` completa (ver la tabla de variables). DUDA, DECISIÓN, ALERTA y ENCARGO entran como siempre, aun tras marcas o «Re:». Medido sobre una copia de la DB del 17 al 24-dic: de 5,805 mensajes al coordinador, 3,720 habrían abierto turno (−36 %).
+- **El tablero no desplaza el buzón:** sus mensajes entran ya leídos, así que un resumen de más de 50 no borra una DUDA sin leer, y `link_read` sin `conversation` no los repite.
+- **Para tomarla:** `claude plugin update sielay-link@sielay` y `/reload-plugins` en cada sesión abierta (o reiniciarla), cuando el `ref` del marketplace apunte a la 1.31.0. Solo cambia algo en la sesión que arranca con `tablero`.
 
 ## Novedades de la 1.30.1
 
@@ -132,7 +138,6 @@ Para que el modelo las use sin preguntarte cada vez, agrégalas a `permissions.a
 - **Un mensaje a la propia sesión dice a quién se escribió:** el rechazo del hub (`self_send`) empieza con «Quisiste escribirle a <dirección>» y sugiere `link_peers`, en un envío sencillo y en uno a varios.
 - **Mensajes cruzados:** si el hub marca un mensaje como cruzado (`crossed`), la tarjeta y `link_read` agregan «Se cruzó: tú le escribiste a esta sesión N s antes, en conv=X. Lee los dos antes de actuar.». No se retiene ni se reordena nada.
 - **Modo bandeja, con interruptor:** `SIELAY_LINK_QUIET_MAX_MIN=turno` hace que un AVANCE que no pregunta nada espere al siguiente turno, hasta 4 h (ver la tabla de variables). Sin esa variable nada cambia.
-- **Modo tablero, con interruptor:** `SIELAY_LINK_QUIET_MAX_MIN=tablero` lleva al tablero los AVANCE sin pregunta, los acuses y los avisos automáticos, también dentro de un turno, y los entrega en un resumen de una línea por mensaje (ver la tabla de variables). DUDA, DECISIÓN, ALERTA y ENCARGO entran como siempre.
 - **Requiere** desplegados vostec-mx/sielay#1458 (respuesta sin `to`) y #1457 (marca de cruce). Sin ellos sale el aviso de `link_send` y no hay marca.
 
 ## Novedades de la 1.28.0

@@ -139,7 +139,7 @@ export function createInboundHandler({ store, adapter, readMode, onStrip, onConv
       } catch (err) {
         log(`thread registry skipped ${d.id}: ${err instanceof Error ? err.message : String(err)}`)
       }
-      await inbox.add(instanceId, d)
+      await inbox.add(instanceId, d, { read: true })
     }
     await adapter.inject(boardDigest(ds, selfAddress))
   }
