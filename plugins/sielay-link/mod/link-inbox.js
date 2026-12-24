@@ -16,6 +16,8 @@ export const INBOX_MAX = 50
 /** Board messages kept apart from INBOX_MAX: a digest names each one's conversation, so a burst must not push them out. */
 export const BOARD_KEEP_MAX = 200
 export const INBOX_TTL_MS = 24 * 60 * 60 * 1000
+/** How many conversations of board messages that left unopened `dropped` remembers. */
+export const DROPPED_CONVS_MAX = 200
 
 /**
  * @typedef {import('./link-inbound-framing.js').Delivery} Delivery
@@ -78,8 +80,27 @@ export function createInbox(store, now) {
     return Array.isArray(v) ? v.filter(e => e && typeof e.at === 'number' && e.at >= cutoff && e.d && typeof e.d.id === 'string') : []
   }
 
-  /** @param {string} instanceId @param {Entry[]} entries */
-  const save = (instanceId, entries) => store.set(`inbox.${instanceId}`, trim(entries))
+  /**
+   * Stores the trimmed entries and counts the board messages that leave without being opened: over BOARD_KEEP_MAX
+   * or past INBOX_TTL_MS (load already dropped those). They go to `inbox.<id>.boardDropped` so link_read can say so.
+   * @param {string} instanceId @param {Entry[]} entries
+   */
+  async function save(instanceId, entries) {
+    const kept = trim(entries)
+    const raw = await store.get(`inbox.${instanceId}`)
+    const keptIds = new Set(kept.map(e => e.d.id))
+    const given = new Set(entries.filter(e => !e.board).map(e => e.d.id))
+    const lost = (Array.isArray(raw) ? raw : []).concat(entries)
+      .filter(e => e && e.board && e.d && typeof e.d.id === 'string' && !keptIds.has(e.d.id) && !given.has(e.d.id))
+    const lostById = new Map(lost.map(e => [e.d.id, e]))
+    if (lostById.size > 0) {
+      const prev = await store.get(`inbox.${instanceId}.boardDropped`)
+      const count = (typeof prev?.count === 'number' ? prev.count : 0) + lostById.size
+      const convs = [...(Array.isArray(prev?.convs) ? prev.convs : []), ...[...lostById.values()].map(e => e.d.conversation_id)]
+      await store.set(`inbox.${instanceId}.boardDropped`, { count, convs: [...new Set(convs)].slice(-DROPPED_CONVS_MAX) })
+    }
+    await store.set(`inbox.${instanceId}`, kept)
+  }
 
   return {
     /**
@@ -127,6 +148,29 @@ export function createInbox(store, now) {
         let n = 0
         for (const id of new Set([instanceId, ...written])) n += (await load(id)).filter(e => !e.read).length
         return n
+      })
+    },
+
+    /**
+     * How many board messages left this session's inbox unopened, and whether one of them was of `conv`; a
+     * conversation is told once, then forgotten. It first stores each inbox again, so the expired ones count.
+     * @param {string} instanceId @param {string} [conv] @returns {Promise<{ count: number, inConv: boolean }>}
+     */
+    dropped(instanceId, conv) {
+      return serial(async () => {
+        let count = 0
+        let inConv = false
+        for (const id of new Set([instanceId, ...written])) {
+          await save(id, await load(id))
+          const v = await store.get(`inbox.${id}.boardDropped`)
+          if (!v) continue
+          count += typeof v.count === 'number' ? v.count : 0
+          if (conv !== undefined && Array.isArray(v.convs) && v.convs.includes(conv)) {
+            inConv = true
+            await store.set(`inbox.${id}.boardDropped`, { ...v, convs: v.convs.filter(c => c !== conv) })
+          }
+        }
+        return { count, inConv }
       })
     },
 

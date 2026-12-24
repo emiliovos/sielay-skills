@@ -1,9 +1,10 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createInboundHandler } from '../../plugins/sielay-link/mod/link-inbound-handler.js'
-import { INBOX_MAX, createInbox } from '../../plugins/sielay-link/mod/link-inbox.js'
+import { BOARD_KEEP_MAX, INBOX_MAX, INBOX_TTL_MS, createInbox } from '../../plugins/sielay-link/mod/link-inbox.js'
 import { ACK_MAX_CHARS, BOARD_MAX_MIN, DIGEST_MAX_LINES, boardDigest, isBoard } from '../../plugins/sielay-link/mod/link-board.js'
 import { parseQuietRule } from '../../plugins/sielay-link/mod/link-quiet-hold.js'
+import { runReadTool } from '../../plugins/sielay-link/mod/link-read-tool.js'
 
 const MIN = 60_000
 const board = parseQuietRule('AVANCE', 'tablero')
@@ -284,4 +285,34 @@ test('a digest that fails halfway keeps only what did not go in, so nothing goes
   const rows = s.injected.filter(t => t.startsWith('— Tablero de link')).flatMap(t => t.split('\n').filter(l => l.startsWith('│')))
   assert.equal(rows.length, total, 'every message once, none twice')
   for (let i = 0; i < total; i++) assert.equal(rows.filter(r => r.includes(`conv=c${i} `)).length, 1, `c${i} once`)
+})
+
+test('every request root wakes behind an AVANCE heading, and «aut#N» too', () => {
+  for (const w of ['Necesito', 'Autorízalo', 'autorización', 'aprobación', 'apruébalo', 'confírmalo', 'confirmación', 'mergéalo', 'pido',
+    'Falta tu', 'no tengo acceso', 'avísame', 'pásame', 'dame', 'urge', 'bloqueado', 'caída', 'no pude', 'requiero', 'dime', 'ocupo', 'tu sí', 'tu ok', 'aut#12']) {
+    assert.equal(isBoard(message(`AVANCE\nPR #12 listo\n${w} esto`), board), false, w)
+  }
+})
+
+test('a body in NFD wakes like its NFC form, and so does the reader\'s own full address', () => {
+  assert.equal(isBoard(message('AVANCE\naprobacio\u0301n para encolar'), board), false)
+  assert.equal(isBoard(message('AVANCE\npa\u0301same el sha'), board), false)
+  const self = 'emilio/vps-sielay/sielay-5'
+  assert.equal(isBoard(message('AVANCE\nPR #12 listo\npara emilio/vps-sielay/sielay-5'), board, self), false)
+  assert.equal(isBoard(message('AVANCE\nPR #12 listo\npara emilio/vps-sielay/sielay-6'), board, self), true)
+})
+
+test('a board message that leaves the inbox unopened is counted and link_read says so, once for its conversation', async () => {
+  const store = memStore()
+  let t = 1_000
+  const inbox = createInbox(store, async () => t)
+  for (let i = 0; i <= BOARD_KEEP_MAX; i++) await inbox.add('i', { ...message(`AVANCE\nPR #${i}`, 'emilio/vps-sielay/sielay-3', `c${i}`), id: `m${i}` }, { read: true })
+  const deps = { inbox, instanceId: async () => 'i', selfAddress: async () => undefined }
+  assert.match((await runReadTool({ conversation: 'c0' }, deps)).result, /salió del buzón local sin abrirse/)
+  const again = (await runReadTool({ conversation: 'c0' }, deps)).result
+  assert.doesNotMatch(again, /esta conversación/, 'told once')
+  assert.match(again, /^No hay mensajes sin leer\. 1 del tablero salieron/)
+  assert.match((await runReadTool({ conversation: 'c1' }, deps)).result, /PR #1/, 'the next one is still whole')
+  t += INBOX_TTL_MS + 1
+  assert.match((await runReadTool({}, deps)).result, new RegExp(`${BOARD_KEEP_MAX} del tablero salieron`), 'the expired ones count too')
 })

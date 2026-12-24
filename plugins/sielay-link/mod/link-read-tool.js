@@ -5,6 +5,7 @@
 
 import { isDelivery } from './link-inbound-framing.js'
 import { frameThread } from './link-thread-text.js'
+import { BOARD_KEEP_MAX } from './link-inbox.js'
 
 /** Between two cards in one link_read answer. */
 export const READ_SEPARATOR = '\n\n───\n\n'
@@ -38,12 +39,21 @@ export async function runReadTool(input, deps) {
   const conv = input.conversation
   if (conv !== undefined && (typeof conv !== 'string' || !/^[A-Za-z0-9-]{1,80}$/.test(conv))) return { deny: 'conversation no es un id válido.' }
   if (!deps.inbox) return { deny: 'sielay-link todavía no arranca en esta sesión.' }
-  const messages = (await deps.inbox.take(await deps.instanceId(), conv)).filter(isDelivery)
-  if (messages.length === 0) return { result: 'No hay mensajes sin leer.' }
+  const id = await deps.instanceId()
+  const messages = (await deps.inbox.take(id, conv)).filter(isDelivery)
+  const lost = await deps.inbox.dropped(id, conv)
+  const notice = lost.inConv
+    ? `Un mensaje del tablero de esta conversación salió del buzón local sin abrirse (tope de ${BOARD_KEEP_MAX} o 24 h); pídele a quien lo mandó que lo repita.`
+    : ''
+  if (messages.length === 0) {
+    if (notice) return { result: notice }
+    return { result: lost.count > 0 ? `No hay mensajes sin leer. ${lost.count} del tablero salieron del buzón local sin abrirse (tope de ${BOARD_KEEP_MAX} o 24 h).` : 'No hay mensajes sin leer.' }
+  }
   const self = await deps.selfAddress()
   const registry = await deps.registry?.()
   /** @type {Map<string, typeof messages>} */
   const byConversation = new Map()
   for (const d of messages) byConversation.set(d.conversation_id, [...(byConversation.get(d.conversation_id) ?? []), d])
-  return { result: [...byConversation.values()].map(ds => frameThread(ds, { self, registry })).join(READ_SEPARATOR) }
+  const text = [...byConversation.values()].map(ds => frameThread(ds, { self, registry })).join(READ_SEPARATOR)
+  return { result: notice ? `${notice}\n\n${text}` : text }
 }
