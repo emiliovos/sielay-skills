@@ -14,7 +14,7 @@ import { LINK_TOOL_SPECS, MAX_RECIPIENTS } from './link-tool-specs.js'
 import { ownAddress, selfPrefixOf } from './link-discovery-context.js'
 import { ADDRESS } from './link-tool-address.js'
 import { CODE_MESSAGES, describeHubError, truncatedConversation, unresolvedReply, closedConversationNote, peersText, sendAnswer, resultLine } from './link-tool-messages.js'
-import { parseSendHeaders, checkSendHeader } from './link-send-headers.js'
+import { NEUTRAL_HEADER, parseSendHeaders, applySendHeader } from './link-send-headers.js'
 
 export { describeHubError, closedConversationNote, LINK_TOOL_SPECS }
 
@@ -136,8 +136,17 @@ export async function runLinkTool(name, input, deps) {
 
     const textError = checkText(input.text)
     if (textError) return { deny: textError }
-    const headerError = name === 'link_send' ? checkSendHeader(String(input.text), parseSendHeaders(deps.sendHeaders)) : null
-    if (headerError) return { deny: headerError }
+    // link_send never refuses a missing header: it goes out with the neutral one and the sender is told.
+    // It refuses only a DECISIÓN without its number, which the checkpoint's brake would not see.
+    const { text, notice, deny } = name === 'link_send'
+      ? applySendHeader(String(input.text), parseSendHeaders(deps.sendHeaders, { builtIn: true }))
+      : { text: input.text, notice: null, deny: undefined }
+    if (deny) return { deny }
+    const withNotice = (/** @type {string} */ r) => (notice ? `${r}\n${notice}` : r)
+    if (text !== input.text && checkText(text)) {
+      const added = new TextEncoder().encode(text).length - new TextEncoder().encode(String(input.text)).length
+      return { deny: `El mensaje pasa de 16 KB con el encabezado «${NEUTRAL_HEADER}» que se le agregó (${added} bytes) porque la primera línea no traía uno. Ponle tu encabezado o recórtalo.` }
+    }
     const attachment = checkAttachment(input.attachment)
     if (typeof attachment === 'string') return { deny: attachment }
     /** @type {Record<string, unknown>} */
@@ -149,12 +158,12 @@ export async function runLinkTool(name, input, deps) {
       if (to.length === 0 || to.length > MAX_RECIPIENTS) return { deny: `Pon entre 1 y ${MAX_RECIPIENTS} direcciones.` }
       const bad = to.find(a => !ADDRESS.test(a))
       if (bad !== undefined) return { deny: 'Cada dirección debe ser persona/máquina/sesión (mira link_peers).' }
-      const sent = await deps.client.send({ ...body, to, client_msg_id: deps.newId(), body: input.text, ...(attachment ? { attachment } : {}) })
+      const sent = await deps.client.send({ ...body, to, client_msg_id: deps.newId(), body: text, ...(attachment ? { attachment } : {}) })
       const results = Array.isArray(sent?.results) ? sent.results : []
       for (const r of results) {
         if (r?.ok === true && typeof r.conversation_id === 'string' && typeof r.to === 'string') await deps.rememberConversation(r.conversation_id, r.to)
       }
-      return { result: results.length > 0 ? results.map(resultLine).join('\n') : 'El hub no devolvió resultados.' }
+      return { result: withNotice(results.length > 0 ? results.map(resultLine).join('\n') : 'El hub no devolvió resultados.') }
     }
 
     if (name === 'link_send') {
@@ -175,7 +184,7 @@ export async function runLinkTool(name, input, deps) {
     sending.conv = typeof body.conversation_id === 'string' ? body.conversation_id : undefined
     sending.to = typeof body.to === 'string' ? body.to : undefined
     body.client_msg_id = deps.newId()
-    body.body = input.text
+    body.body = text
     if (attachment) body.attachment = attachment
     if (name === 'link_reply' && input.end === true) body.end = true
 
@@ -186,7 +195,7 @@ export async function runLinkTool(name, input, deps) {
       await deps.rememberConversation(sent.conversation_id, to)
       await noteSent({ conv: sent.conversation_id, to, end: body.end === true, gate: sent.gate, turn: sent.turn })
     }
-    return { result: sendAnswer(sent, to ?? 'la otra sesión') }
+    return { result: withNotice(sendAnswer(sent, to ?? 'la otra sesión')) }
   } catch (err) {
     const e = /** @type {{ code?: string, field?: string, closedBy?: string, closedReason?: string }} */ (err ?? {})
     if (e.code === 'conversation_closed') {

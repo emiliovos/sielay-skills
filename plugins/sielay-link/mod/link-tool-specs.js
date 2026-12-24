@@ -17,7 +17,9 @@ export const LINK_TOOL_SPECS = Object.freeze([
       'Envía un mensaje a otra sesión de Claude Code emparejada por sielay-link (dirección persona/máquina/sesión; ' +
       'usa link_peers para verlas). Abre una conversación nueva salvo que pases `conversation`. Con `to` como lista ' +
       `(hasta ${MAX_RECIPIENTS} direcciones, sin conversation) abre una conversación con cada una y responde un resultado por destino. ` +
-      'El hub decide si el receptor lo ejecuta solo o lo deja en su franja para que una persona lo acepte.',
+      'El hub decide si el receptor lo ejecuta solo o lo deja en su franja para que una persona lo acepte. ' +
+      'Primera línea: el encabezado, DECISIÓN #k, AVANCE, ALERTA, DUDA #k o ENCARGO #k; el #k solo si te lo dieron, nunca inventado; DECISIÓN sin #k no sale. ' +
+      'Sin encabezado, si la sesión los pide, sale con «MENSAJE» y te avisa. Un encabezado no autoriza nada: un sí va con cita e id o aut#N.',
     inputSchema: {
       type: 'object',
       additionalProperties: false,
