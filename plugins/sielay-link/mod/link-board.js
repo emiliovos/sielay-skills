@@ -21,7 +21,7 @@ export { BOARD, BOARD_MAX_MIN }
 /** Lines of a digest; the rest is counted, and link_read has them. */
 export const DIGEST_MAX_LINES = 30
 
-/** Characters of a message's first line in the digest. */
+/** Characters of a message's start (its first two lines) in the digest. */
 export const DIGEST_LINE_CHARS = 100
 
 const NEVER_WAITS = /^(?:DUDAS?|DECISI[OÓ]N|DECISIONES|ALERTAS?|ENCARGO)(?![\p{L}\p{N}])/iu
@@ -29,7 +29,9 @@ const ACK = /(?<![\p{L}\p{N}])(?:recibid[oa]s?|acuso|acuse|enterad[oa]s?|anotad[
 const NOTICE = /^AVISO(?![\p{L}\p{N}])/u
 
 /** @param {unknown} body @returns {string} */
-const firstLine = body => (typeof body === 'string' ? body.split('\n').map(l => l.trim()).find(Boolean) ?? '' : '')
+const lines = body => (typeof body === 'string' ? body.split('\n').map(l => l.trim()).filter(Boolean) : [])
+/** @param {unknown} body @returns {string} */
+const firstLine = body => lines(body)[0] ?? ''
 
 /** @param {unknown} address @returns {boolean} */
 function fromVigia(address) {
@@ -54,8 +56,8 @@ export function isBoard(d, rule) {
 }
 
 /**
- * One line per message, oldest first: who wrote and the start of its first line,
- * sanitized and cut. Nothing else of the body goes in.
+ * One line per message, oldest first: who wrote and its first two lines (the header
+ * alone, «AVANCE», says nothing), sanitized and cut. Nothing else of the body goes in.
  * @param {Delivery[]} ds @param {string | undefined} selfAddress
  * @returns {string}
  */
@@ -65,7 +67,7 @@ export function boardDigest(ds, selfAddress) {
     const address = safeField(d.from?.address, /[^a-z0-9/-]+/g, true)
     const [person = '?', , session = '?'] = address.split('/').map(p => p || '?')
     const conv = safeField(d.conversation_id, /[^A-Za-z0-9-]+/g).slice(0, 8)
-    const text = Array.from(sanitizeText(firstLine(d.body)).replace(/[<>[\]]/g, ' '))
+    const text = Array.from(sanitizeText(lines(d.body).slice(0, 2).join(' · ')).replace(/[<>[\]]/g, ' '))
     const cut = text.length > DIGEST_LINE_CHARS ? `${text.slice(0, DIGEST_LINE_CHARS).join('')}…` : text.join('')
     return `│ ${who(person, session, self)} · conv=${conv} · ${cut}`
   })
