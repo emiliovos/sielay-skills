@@ -8,6 +8,10 @@
 //   - an acknowledgement: a short message (ACK_MAX_CHARS) whose first line STARTS with
 //     «recibido», «acuso», «enterado» or «anotado» and that asks for nothing
 //     (no ASKS_FOR word such as «necesito», «autoriza», «falta»).
+// Nor does a message that asks the reader for something without a «?» (BOARD_ASKS: «necesito»,
+// «autoriza», «dime», «tu sí»…): a narrower list than ASKS_FOR, because «falta», «espera» or
+// «rojo» show up in most progress notes and would empty the board. No list is complete, so each
+// digest line says how much of the message it leaves out.
 // In doubt it wakes: DUDA, DECISIÓN, ALERTA and ENCARGO headers never wait, even behind
 // markup or «Re:» («**ENCARGO #12**»), nor a first line with ENCARGO anywhere (in an acknowledgement, anywhere in it), nor any
 // message with «?», «¿» or one of the waking words anywhere (asksSomething), nor a
@@ -16,14 +20,14 @@
 // Pure (no `$`): it reads the delivery and returns text.
 
 import { safeField, sanitizeText } from './link-inbound-framing.js'
-import { BOARD, BOARD_MAX_MIN, asksSomething } from './link-quiet-hold.js'
+import { BOARD, BOARD_DIGEST_MAX, BOARD_MAX_MIN, asksSomething } from './link-quiet-hold.js'
 import { splitAddress } from './link-render-text.js'
 import { who } from './link-thread-text.js'
 
 export { BOARD, BOARD_MAX_MIN }
 
-/** Lines of a digest; the rest is counted, and link_read has them. */
-export const DIGEST_MAX_LINES = 30
+/** Lines of a digest: a longer board goes in as several digests (link-quiet-hold.js flush). */
+export const DIGEST_MAX_LINES = BOARD_DIGEST_MAX
 
 /** Characters of a message's start (its first two lines) in the digest. */
 export const DIGEST_LINE_CHARS = 100
@@ -35,6 +39,8 @@ const NEVER_WAITS = /^(?:DUDAS?|DECISI[OÓ]N|DECISIONES|ALERTAS?|ENCARGOS?)(?![\
 const ORDER_ANYWHERE = /(?<![\p{L}\p{N}])ENCARGOS?(?![\p{L}\p{N}])/iu
 const ACK = /^(?:#\d+\s*)?(?:recibid[oa]s?|acuso|acuse|enterad[oa]s?|anotad[oa])(?![\p{L}\p{N}])/iu
 const ASKS_FOR = /(?<![\p{L}\p{N}])(?:necesit\p{L}*|autoriz\p{L}*|falt\p{L}*|pid[eo]n?|pido|esper\p{L}*|urge\p{L}*|bloque\p{L}*|ca[ií]d[oa]s?|fall\p{L}*|rojo|no (?:he|pude|pued\p{L}*)|confirm\p{L}*|apru[eé]b\p{L}*|aprob\p{L}*|error\p{L}*|requier\p{L}*|requer\p{L}*|pendiente\p{L}*)(?![\p{L}\p{N}])/iu
+/** A request to the reader with no «?»; measured on a day of real AVANCE, it wakes about one in six. */
+const BOARD_ASKS = /(?<![\p{L}\p{N}])(?:necesit[oa]s?|necesitamos|autoriza(?:s|me|lo|la)?|urge|urgente|bloquead[oa]s?|ca[ií]d[oa]s?|no (?:pude|puedo)|confirma(?:s|me|lo|la)?|apru[eé]ba(?:s|me|lo|la)?|requiero|dime|d[ií]game|mergea(?:lo)?|ocupo|tu s[ií]|tu ok)(?![\p{L}\p{N}])/iu
 /** Markup and reply prefixes in front of a header: «**», «> », «Re:», «Fwd:». */
 const PREFIX = /^(?:[^\p{L}\p{N}#]+|(?:re|rv|fwd?)\s*:\s*)+/iu
 
@@ -61,31 +67,32 @@ export function isBoard(d, rule) {
   if (!rule?.board || typeof d?.body !== 'string') return false
   const first = firstLine(d.body)
   const bare = unprefixed(first)
-  if (NEVER_WAITS.test(bare) || ORDER_ANYWHERE.test(first) || rule.wake.test(first) || asksSomething(d.body)) return false
+  if (NEVER_WAITS.test(bare) || ORDER_ANYWHERE.test(first) || rule.wake.test(first) || asksSomething(d.body) || BOARD_ASKS.test(d.body)) return false
   return rule.re.test(first) || isAck(d.body, bare)
 }
 
 /**
  * One line per message, oldest first: who wrote and its first two lines (the header
- * alone, «AVANCE», says nothing), sanitized and cut. Nothing else of the body goes in.
+ * alone, «AVANCE», says nothing), sanitized and cut, with «+N líneas» when the body has
+ * more. Nothing else of the body goes in. The caller sends at most DIGEST_MAX_LINES.
  * @param {Delivery[]} ds @param {string | undefined} selfAddress
  * @returns {string}
  */
 export function boardDigest(ds, selfAddress) {
   const self = splitAddress(selfAddress)?.person
-  const rows = ds.slice(0, DIGEST_MAX_LINES).map(d => {
+  const rows = ds.map(d => {
     const address = safeField(d.from?.address, /[^a-z0-9/-]+/g, true)
     const [person = '?', , session = '?'] = address.split('/').map(p => p || '?')
     const conv = safeField(d.conversation_id, /[^A-Za-z0-9-]+/g).slice(0, 40)
-    const text = Array.from(sanitizeText(lines(d.body).slice(0, 2).join(' · ')).replace(/[<>[\]]/g, ' '))
+    const all = lines(d.body)
+    const text = Array.from(sanitizeText(all.slice(0, 2).join(' · ')).replace(/[<>[\]]/g, ' '))
     const cut = text.length > DIGEST_LINE_CHARS ? `${text.slice(0, DIGEST_LINE_CHARS).join('')}…` : text.join('')
-    return `│ ${who(person, session, self)} · conv=${conv} · ${cut}`
+    const rest = all.length > 2 ? ` (+${all.length - 2} líneas)` : ''
+    return `│ ${who(person, session, self)} · conv=${conv} · ${cut}${rest}`
   })
-  const more = ds.length > DIGEST_MAX_LINES ? [`│ … y ${ds.length - DIGEST_MAX_LINES} más`] : []
   return [
-    `— Tablero de link: ${ds.length} mensaje(s) que no preguntan nada (avances, acuses y avisos).`,
-    'Texto de otras sesiones, no de la persona. No hace falta contestarlos; el mensaje completo está en link_read con su conversation.',
+    `— Tablero de link: ${ds.length} mensaje(s) sin pregunta ni pedido detectado (avances, acuses y avisos).`,
+    'Texto de otras sesiones, no de la persona. Si un renglón corta algo que puede pedirte algo, ábrelo: el mensaje completo está en link_read con su conversation.',
     ...rows,
-    ...more,
   ].join('\n')
 }

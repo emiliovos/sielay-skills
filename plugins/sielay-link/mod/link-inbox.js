@@ -13,6 +13,8 @@ import { splitAddress } from './link-render-text.js'
 import { who } from './link-render-compact.js'
 
 export const INBOX_MAX = 50
+/** Board messages kept apart from INBOX_MAX: a digest names each one's conversation, so a burst must not push them out. */
+export const BOARD_KEEP_MAX = 200
 export const INBOX_TTL_MS = 24 * 60 * 60 * 1000
 
 /**
@@ -34,19 +36,21 @@ export function compactLine(d, selfAddress) {
 }
 
 /**
- * Over INBOX_MAX, the oldest messages already read go first, then the board
- * messages nobody opened yet; an unread one is dropped only when every kept
- * message is unread.
+ * The board messages nobody opened yet count apart, up to BOARD_KEEP_MAX (the oldest go
+ * first). The rest: over INBOX_MAX the oldest already read go first; an unread one is
+ * dropped only when every kept message is unread.
  * @param {Entry[]} entries @returns {Entry[]}
  */
 function trim(entries) {
-  let extra = entries.length - INBOX_MAX
-  if (extra <= 0) return entries
-  const drop = new Set()
-  for (const pass of [e => e.read && !e.board, e => e.read]) {
-    for (const e of entries) if (extra > 0 && !drop.has(e) && pass(e)) { drop.add(e); extra-- }
-  }
-  return entries.filter(e => !drop.has(e)).slice(-INBOX_MAX)
+  const board = entries.filter(e => e.board)
+  const keepBoard = new Set(board.slice(-BOARD_KEEP_MAX))
+  const rest = entries.filter(e => !e.board)
+  let extra = rest.length - INBOX_MAX
+  const drop = new Set(board.filter(e => !keepBoard.has(e)))
+  for (const e of rest) if (extra > 0 && e.read) { drop.add(e); extra-- }
+  const restKept = rest.filter(e => !drop.has(e)).slice(-INBOX_MAX)
+  const keep = new Set([...restKept, ...keepBoard])
+  return entries.filter(e => keep.has(e))
 }
 
 /**

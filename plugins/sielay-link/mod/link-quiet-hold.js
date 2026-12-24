@@ -28,6 +28,9 @@ export const UNTIL_TURN_MAX_H = 4
 /** The value of SIELAY_LINK_QUIET_MAX_MIN that turns the board mode on (link-board.js). */
 export const BOARD = 'tablero'
 
+/** Messages per board digest: more go in as several digests in a row, so every line names its sender and conversation. */
+export const BOARD_DIGEST_MAX = 30
+
 /** Minutes the oldest message may wait on the board before the digest opens a turn. */
 export const BOARD_MAX_MIN = 60
 
@@ -113,14 +116,18 @@ export function createHeldQueue({ readHeld, writeHeld, quietRule, isBusy, now, m
       if (digest && left.length > 0 && (await quietRule())?.board) {
         let n = 0
         while (n < left.length && (await mayRun(left[n].delivery))) n++
-        if (n === 0) return
-        try {
-          await digest(left.slice(0, n).map(h => h.delivery), instanceId)
-        } catch (err) {
-          log(`board digest not delivered yet: ${err instanceof Error ? err.message : String(err)}`)
-          return
+        // In digests of BOARD_DIGEST_MAX: each one leaves the held queue only once it went in.
+        for (let i = 0; i < n; i += BOARD_DIGEST_MAX) {
+          const end = Math.min(n, i + BOARD_DIGEST_MAX)
+          try {
+            await digest(left.slice(i, end).map(h => h.delivery), instanceId)
+          } catch (err) {
+            log(`board digest not delivered yet: ${err instanceof Error ? err.message : String(err)}`)
+            await writeHeld(instanceId, left.slice(i))
+            return
+          }
         }
-        await writeHeld(instanceId, left.slice(n))
+        if (n > 0) await writeHeld(instanceId, left.slice(n))
         return
       }
       while (left.length > 0) {
