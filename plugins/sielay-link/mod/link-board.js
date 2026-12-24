@@ -42,7 +42,7 @@ const ORDER_ANYWHERE = /(?<![\p{L}\p{N}])ENCARGOS?(?![\p{L}\p{N}])/iu
 const ACK = /^(?:#\d+\s*)?(?:recibid[oa]s?|acuso|acuse|enterad[oa]s?|anotad[oa])(?![\p{L}\p{N}])/iu
 const ASKS_FOR = /(?<![\p{L}\p{N}])(?:necesit\p{L}*|autoriz\p{L}*|falt\p{L}*|pid[eo]n?|pido|esper\p{L}*|urge\p{L}*|bloque\p{L}*|ca[ií]d[oa]s?|fall\p{L}*|rojo|no (?:he|pude|pued\p{L}*)|confirm\p{L}*|apru[eé]b\p{L}*|aprob\p{L}*|error\p{L}*|requier\p{L}*|requer\p{L}*|pendiente\p{L}*)(?![\p{L}\p{N}])/iu
 /** A request to the reader with no «?», or a person's approval cited as aut#N; measured on a day of real AVANCE, it wakes about one in four. */
-const BOARD_ASKS = /(?<![\p{L}\p{N}])(?:necesit\p{L}*|autor[ií]z\p{L}*|aprobaci[oó]n|aprobar(?:lo|la)?|apru[eé]b\p{L}*|confirmar(?:lo|la|me)?|confirmaci[oó]n|conf[ií]rma(?:s|me|lo|la)?|mergear(?:lo)?|merg[eé]a(?:lo)?|pido|pedimos|faltan? tu|no tengo (?:acceso|permiso)|av[ií]same|p[aá]same|dame|urge|urgente|bloquead[oa]s?|ca[ií]d[oa]s?|no (?:pude|puedo)|requiero|dime|d[ií]game|ocupo|tu s[ií]|tu ok)(?![\p{L}\p{N}])|(?<![\p{L}\p{N}])aut#\d+/iu
+const BOARD_ASKS = /(?<![\p{L}\p{N}])(?:(?<!(?:no|sin) )necesit\p{L}*|autor[ií]z(?!(?:[oó]|ad[oa]s?|aron)(?![\p{L}\p{N}]))\p{L}*|aprobaci[oó]n|aprobar(?:lo|la)?|apru[eé]b\p{L}*|confirmarme|confirmaci[oó]n|conf[ií]rma(?:s|me|lo|la)?|mergear(?:lo)?|merg[eé]a(?:lo)?|pido|pedimos|faltan? tu|no tengo (?:acceso|permiso)|av[ií]same|p[aá]same|dame|urge|urgente|bloquead[oa]s?|ca[ií]d[oa]s?|no (?:pude|puedo)|requiero|dime|d[ií]game|ocupo|tu s[ií]|tu ok)(?![\p{L}\p{N}])|(?<![\p{L}\p{N}])aut#\d+/iu
 /** Markup and reply prefixes in front of a header: «**», «> », «Re:», «Fwd:». */
 const PREFIX = /^(?:[^\p{L}\p{N}#]+|(?:re|rv|fwd?)\s*:\s*)+/iu
 
@@ -73,7 +73,11 @@ export function isBoard(d, rule, selfAddress) {
   const first = firstLine(body)
   const bare = unprefixed(first)
   if (NEVER_WAITS.test(bare) || ORDER_ANYWHERE.test(first) || rule.wake.test(first) || asksSomething(body) || BOARD_ASKS.test(body)) return false
-  if (typeof selfAddress === 'string' && selfAddress.includes('/') && body.toLowerCase().includes(selfAddress.toLowerCase())) return false
+  // The whole address, not a prefix: «…/sielay-5» does not wake for «…/sielay-50».
+  if (typeof selfAddress === 'string' && selfAddress.includes('/')) {
+    const esc = selfAddress.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    if (new RegExp(`(?<![\\p{L}\\p{N}/_-])${esc}(?![\\p{L}\\p{N}/_-])`, 'u').test(body.toLowerCase())) return false
+  }
   return rule.re.test(first) || isAck(body, bare)
 }
 

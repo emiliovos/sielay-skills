@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createInboundHandler } from '../../plugins/sielay-link/mod/link-inbound-handler.js'
-import { BOARD_KEEP_MAX, INBOX_MAX, INBOX_TTL_MS, createInbox } from '../../plugins/sielay-link/mod/link-inbox.js'
+import { INBOX_MAX, INBOX_TTL_MS, createInbox } from '../../plugins/sielay-link/mod/link-inbox.js'
 import { ACK_MAX_CHARS, BOARD_MAX_MIN, DIGEST_MAX_LINES, boardDigest, isBoard } from '../../plugins/sielay-link/mod/link-board.js'
 import { parseQuietRule } from '../../plugins/sielay-link/mod/link-quiet-hold.js'
 import { runReadTool } from '../../plugins/sielay-link/mod/link-read-tool.js'
@@ -289,8 +289,13 @@ test('a digest that fails halfway keeps only what did not go in, so nothing goes
 
 test('every request root wakes behind an AVANCE heading, and «aut#N» too', () => {
   for (const w of ['Necesito', 'Autorízalo', 'autorización', 'aprobación', 'apruébalo', 'confírmalo', 'confirmación', 'mergéalo', 'pido',
-    'Falta tu', 'no tengo acceso', 'avísame', 'pásame', 'dame', 'urge', 'bloqueado', 'caída', 'no pude', 'requiero', 'dime', 'ocupo', 'tu sí', 'tu ok', 'aut#12']) {
+    'Falta tu', 'no tengo acceso', 'avísame', 'pásame', 'dame', 'urge', 'bloqueado', 'caída', 'no pude', 'requiero', 'dime', 'ocupo', 'tu sí', 'tu ok', 'aut#12',
+    'aprobarlo', 'aprobarla', 'confirmarme', 'mergearlo', 'pedimos', 'urgente', 'dígame', 'no puedo', 'no tengo permiso']) {
     assert.equal(isBoard(message(`AVANCE\nPR #12 listo\n${w} esto`), board), false, w)
+  }
+  // Told, not asked: a denied need, a permission already given and one's own check.
+  for (const w of ['no necesito nada de ti', 'sin necesitar acción', 'merge autorizado por Emilio', 'lo autorizó Emilio', 'voy a confirmar en CI']) {
+    assert.equal(isBoard(message(`AVANCE\nPR #12 listo\n${w}`), board), true, w)
   }
 })
 
@@ -300,19 +305,53 @@ test('a body in NFD wakes like its NFC form, and so does the reader\'s own full 
   const self = 'emilio/vps-sielay/sielay-5'
   assert.equal(isBoard(message('AVANCE\nPR #12 listo\npara emilio/vps-sielay/sielay-5'), board, self), false)
   assert.equal(isBoard(message('AVANCE\nPR #12 listo\npara emilio/vps-sielay/sielay-6'), board, self), true)
+  assert.equal(isBoard(message('AVANCE\nPR #12 listo\npara emilio/vps-sielay/sielay-50'), board, self), true, 'not a prefix')
+  assert.equal(isBoard(message('AVANCE\nPR #12 listo\n(emilio/vps-sielay/sielay-5)'), board, self), false)
 })
 
-test('a board message that leaves the inbox unopened is counted and link_read says so, once for its conversation', async () => {
+const fill = async (inbox, n, from = 0, conv = (i) => `c${i}`) => {
+  for (let i = from; i < from + n; i++) await inbox.add('i', { ...message(`AVANCE\nPR #${i}`, 'emilio/vps-sielay/sielay-3', conv(i)), id: `m${i}` }, { read: true })
+}
+
+test('only the board messages the cap pushes out count, for 24 h, and link_read asks to repeat them once per conversation', async () => {
   const store = memStore()
   let t = 1_000
   const inbox = createInbox(store, async () => t)
-  for (let i = 0; i <= BOARD_KEEP_MAX; i++) await inbox.add('i', { ...message(`AVANCE\nPR #${i}`, 'emilio/vps-sielay/sielay-3', `c${i}`), id: `m${i}` }, { read: true })
+  await fill(inbox, 200 + 2)
   const deps = { inbox, instanceId: async () => 'i', selfAddress: async () => undefined }
-  assert.match((await runReadTool({ conversation: 'c0' }, deps)).result, /salió del buzón local sin abrirse/)
+  assert.match((await runReadTool({ conversation: 'c0' }, deps)).result, /^Un mensaje del tablero de esta conversación salió del buzón local sin abrirse \(tope de 200\)/)
   const again = (await runReadTool({ conversation: 'c0' }, deps)).result
   assert.doesNotMatch(again, /esta conversación/, 'told once')
-  assert.match(again, /^No hay mensajes sin leer\. 1 del tablero salieron/)
-  assert.match((await runReadTool({ conversation: 'c1' }, deps)).result, /PR #1/, 'the next one is still whole')
+  assert.match(again, /^No hay mensajes sin leer\. Un mensaje del tablero salió del buzón local sin abrirse por el tope de 200 desde las \d\d:\d\d\./, 'one, in singular')
+  assert.match((await runReadTool({}, deps)).result, /^No hay mensajes sin leer\. Un mensaje/)
+  assert.match((await runReadTool({ conversation: 'c2' }, deps)).result, /PR #2/, 'a kept one is still whole')
   t += INBOX_TTL_MS + 1
-  assert.match((await runReadTool({}, deps)).result, new RegExp(`${BOARD_KEEP_MAX} del tablero salieron`), 'the expired ones count too')
+  assert.equal((await runReadTool({}, deps)).result, 'No hay mensajes sin leer.', 'what expires after a day is not lost, and the count goes back to zero')
+})
+
+test('several pushed out are told in plural, and a conversation with something newer kept is not asked to repeat', async () => {
+  const store = memStore()
+  let t = 1_000
+  const inbox = createInbox(store, async () => ++t)
+  await fill(inbox, 3, 0, () => 'x')
+  await fill(inbox, 3, 3, () => 'y')
+  await fill(inbox, 200 - 1, 6)
+  await fill(inbox, 1, 300, () => 'y')
+  const deps = { inbox, instanceId: async () => 'i', selfAddress: async () => undefined }
+  assert.match((await runReadTool({ conversation: 'x' }, deps)).result, /^3 mensajes del tablero de esta conversación salieron/)
+  const y = (await runReadTool({ conversation: 'y' }, deps)).result
+  assert.doesNotMatch(y, /repita/, 'its newer message is kept')
+  assert.match(y, /PR #300/)
+})
+
+test('a failing count does not lose the messages link_read is giving, and the inbox is stored before the count', async () => {
+  const store = memStore()
+  const inbox = createInbox(store, async () => 1_000)
+  await inbox.add('i', { ...message('AVANCE\nPR #1'), id: 'm1' })
+  const broken = { ...inbox, dropped: async () => { throw new Error('store down') } }
+  assert.match((await runReadTool({}, { inbox: broken, instanceId: async () => 'i', selfAddress: async () => undefined })).result, /PR #1/)
+  const failing = { get: store.get, set: async (k, v) => { if (k.endsWith('.boardDropped')) throw new Error('store down'); return store.set(k, v) } }
+  const inbox2 = createInbox(failing, async () => 1_000)
+  await assert.rejects(fill(inbox2, 200 + 1))
+  assert.equal((await store.get('inbox.i')).length, 200, 'the trimmed inbox was stored first')
 })
