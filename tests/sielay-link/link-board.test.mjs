@@ -90,7 +90,8 @@ test('the whole message stays for link_read and its thread is registered', async
   assert.deepEqual(s.registered, [m.id])
   const [read] = await s.inbox.take('inst')
   assert.equal(read.body, m.body)
-  assert.doesNotMatch(s.injected[0], /run 77/, 'only the first line goes in the digest')
+  assert.match(s.injected[0], /AVANCE · PR #12 en verde/, 'the header alone says nothing: the second line joins it')
+  assert.doesNotMatch(s.injected[0], /run 77/, 'only the first two lines go in the digest')
 })
 
 test('a waking message brings the digest first, then its own card', async () => {
