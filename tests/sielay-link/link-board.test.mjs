@@ -49,6 +49,7 @@ test('what waits: an AVANCE that asks nothing and a short acknowledgement', () =
   assert.ok(isBoard(message('AVANCE\nPR #12 en verde, sha abc123'), board))
   assert.ok(isBoard(message('Recibido #9066, empiezo'), board))
   assert.ok(isBoard(message('#5756 recibida.'), board))
+  assert.ok(isBoard(message('> **Enterado**, va'), board), 'markup in front of the acknowledgement')
   assert.ok(isBoard(message('AVANCE limpiada sielay-3 (checkpoint 12:10)', 'emilio/vps-sielay/vigia'), board))
 })
 
@@ -58,6 +59,15 @@ test('an acknowledgement waits only when the line starts with it, it is short an
     'Recibido. Necesito que autorices el deploy',
     'Enterado; falta el sí de Eduardo',
     'Anotado, pero el CI está en rojo',
+    'Recibido. El deploy falló en CI, reviso',
+    'Recibido, pero no puedo tomarlo: sigo en el build 12',
+    'Recibido. Confirma la rama',
+    'Recibido. Apruébame el push a main',
+    'Recibido. Error 500 en prod',
+    'Recibido; no pude correr las pruebas',
+    'Recibido. Espera mi señal antes de mergear',
+    'Ya quedó anotado',
+    'Recibido.\nENCARGO #13: migra la DB',
     `Enterado. ${'detalle '.repeat(ACK_MAX_CHARS / 8)}`,
   ]) assert.equal(isBoard(message(body), board), false, body)
 })
@@ -96,6 +106,31 @@ test('more board messages than the inbox holds never push out an unread DUDA, an
   await s.h.onTurnStart()
   const unread = await s.inbox.take('inst')
   assert.deepEqual(unread.map(d => d.conversation_id), ['cduda'])
+})
+
+test('link_read with a conversation gives every board message of it, once, plus its unread ones', async () => {
+  const s = session('tablero', { compact: true })
+  s.busy = true
+  await s.poll(message('AVANCE\nuno', 'emilio/vps-sielay/sielay-3', 'cX'), message('AVANCE\ndos', 'emilio/vps-sielay/sielay-3', 'cX'))
+  await s.h.onTurnStart()
+  s.busy = false
+  await s.poll(message('DUDA #4\n1) sí 2) no', 'emilio/vps-sielay/sielay-3', 'cX'))
+  const got = await s.inbox.take('inst', 'cX')
+  assert.deepEqual(got.map(d => d.body.split('\n')[1]), ['uno', 'dos', '1) sí 2) no'])
+  assert.equal((await s.inbox.take('inst', 'cX')).length, 1, 'given once: next time only the last one again')
+})
+
+test('a full inbox drops what was read and opened before a board message nobody opened', async () => {
+  const s = session('tablero', { compact: true })
+  s.busy = true
+  await s.poll(message('AVANCE\nviejo', 'emilio/vps-sielay/sielay-3', 'cN'))
+  await s.h.onTurnStart()
+  s.busy = false
+  for (let i = 0; i < INBOX_MAX - 1; i++) await s.poll(message(`DUDA #${i}\n1) sí`, 'emilio/vps-sielay/sielay-3', `d${i}`))
+  await s.inbox.take('inst')
+  await s.poll(message('DUDA #99\n1) sí', 'emilio/vps-sielay/sielay-3', 'd99'))
+  const [d] = await s.inbox.take('inst', 'cN')
+  assert.equal(d.body, 'AVANCE\nviejo')
 })
 
 test('a failed digest keeps the messages held for the next turn', async () => {

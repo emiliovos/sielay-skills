@@ -9,7 +9,7 @@
 //     «recibido», «acuso», «enterado» or «anotado» and that asks for nothing
 //     (no ASKS_FOR word such as «necesito», «autoriza», «falta»).
 // In doubt it wakes: DUDA, DECISIÓN, ALERTA and ENCARGO headers never wait, even behind
-// markup or «Re:» («**ENCARGO #12**»), nor a first line with ENCARGO anywhere, nor any
+// markup or «Re:» («**ENCARGO #12**»), nor a message with ENCARGO anywhere, nor any
 // message with «?», «¿» or one of the waking words anywhere (asksSomething), nor a
 // `<header> FINAL`. AVISO and the vigia sessions get no exception: their AVANCE waits
 // as any other, and an AVISO can relay an approval. Without «tablero» nothing changes.
@@ -34,7 +34,7 @@ export const ACK_MAX_CHARS = 280
 const NEVER_WAITS = /^(?:DUDAS?|DECISI[OÓ]N|DECISIONES|ALERTAS?|ENCARGOS?)(?![\p{L}\p{N}])/iu
 const ORDER_ANYWHERE = /(?<![\p{L}\p{N}])ENCARGOS?(?![\p{L}\p{N}])/iu
 const ACK = /^(?:#\d+\s*)?(?:recibid[oa]s?|acuso|acuse|enterad[oa]s?|anotad[oa])(?![\p{L}\p{N}])/iu
-const ASKS_FOR = /(?<![\p{L}\p{N}])(?:necesit\p{L}*|autoriz\p{L}*|falt[ao]n?|pid[eo]n?|pido|esper[oa]n?do|espero|urge|urgente|bloque\p{L}*|ca[ií]d[oa]s?|fall[ao]n?|falla|rojo|no he)(?![\p{L}\p{N}])/iu
+const ASKS_FOR = /(?<![\p{L}\p{N}])(?:necesit\p{L}*|autoriz\p{L}*|falt\p{L}*|pid[eo]n?|pido|esper\p{L}*|urge\p{L}*|bloque\p{L}*|ca[ií]d[oa]s?|fall\p{L}*|rojo|no (?:he|pude|pued\p{L}*)|confirm\p{L}*|apru[eé]b\p{L}*|aprob\p{L}*|error\p{L}*|requier\p{L}*|requer\p{L}*|pendiente\p{L}*)(?![\p{L}\p{N}])/iu
 /** Markup and reply prefixes in front of a header: «**», «> », «Re:», «Fwd:». */
 const PREFIX = /^(?:[^\p{L}\p{N}#]+|(?:re|rv|fwd?)\s*:\s*)+/iu
 
@@ -61,7 +61,7 @@ export function isBoard(d, rule) {
   if (!rule?.board || typeof d?.body !== 'string') return false
   const first = firstLine(d.body)
   const bare = unprefixed(first)
-  if (NEVER_WAITS.test(bare) || ORDER_ANYWHERE.test(first) || rule.wake.test(first) || asksSomething(d.body)) return false
+  if (NEVER_WAITS.test(bare) || ORDER_ANYWHERE.test(d.body) || rule.wake.test(first) || asksSomething(d.body)) return false
   return rule.re.test(first) || isAck(d.body, bare)
 }
 
