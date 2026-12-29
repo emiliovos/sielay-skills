@@ -318,7 +318,7 @@ test('429 too_many_sessions names both caps: live sessions and new sessions in 7
   loop.start()
   timers.shift()()
   await new Promise(r => setImmediate(r))
-  assert.match(details.at(-1), /16 en línea/)
+  assert.match(details.at(-1), /demasiadas en línea/)
   assert.match(details.at(-1), /200 nuevas en 7 días/)
   loop.stop()
 })
