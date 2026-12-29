@@ -35,8 +35,8 @@ test('body: three lines, then «N líneas más · ctrl+o»; expanded shows all',
 })
 
 test('send call: header with session and machine, body indented, every line within the width', () => {
-  const lines = sendLines({ tool: 'link_send', destinations: ['emilio/vps-sielay/sielay-2'], text: 'palabra '.repeat(60) }, 60, false)
-  assert.equal(lines[0].text, '● link_send → emilio/sielay-2 · vps-sielay')
+  const lines = sendLines({ tool: 'link_send', destinations: ['marina/srv-prueba/sielay-2'], text: 'palabra '.repeat(60) }, 60, false)
+  assert.equal(lines[0].text, '● link_send → marina/sielay-2 · srv-prueba')
   assert.ok(lines.slice(1, 4).every(l => l.bar))
   assert.ok(widest(lines) <= 60)
   const reply = sendLines({ tool: 'link_reply', destinations: [], conv: '0123456789abcdef', text: 'ok' }, 80, false)
@@ -49,12 +49,12 @@ test('send call: header with session and machine, body indented, every line with
 test('inbound: the framed message is read back; header, body and the way to answer', () => {
   const framed = frameInbound({
     id: 'm1', conversation_id: '11112222-3333-4444-5555-666677778888', turn: 3, max_turns: 120,
-    from: { address: 'emilio/vps-sielay/sielay-3', project: 'sielay' }, body: 'revisa el PR\n\ny avisa',
+    from: { address: 'marina/srv-prueba/sielay-3', project: 'sielay' }, body: 'revisa el PR\n\ny avisa',
   })
   const parsed = parseInbound(framed)
-  assert.deepEqual(parsed, { person: 'emilio', machine: 'vps-sielay', session: 'sielay-3', project: 'sielay', turn: '3', max: '120', conv: '11112222-3333-4444-5555-666677778888', body: 'revisa el PR\n\ny avisa' })
+  assert.deepEqual(parsed, { person: 'marina', machine: 'srv-prueba', session: 'sielay-3', project: 'sielay', turn: '3', max: '120', conv: '11112222-3333-4444-5555-666677778888', body: 'revisa el PR\n\ny avisa' })
   const lines = inboundLines(parsed, 80, false)
-  assert.equal(lines[0].text, '◆ emilio/sielay-3 · vps-sielay · sielay · turno 3/120')
+  assert.equal(lines[0].text, '◆ marina/sielay-3 · srv-prueba · sielay · turno 3/120')
   assert.equal(lines.at(-1).text, '  ↩ link_reply · conv 11112222…')
   assert.ok(widest(lines) <= 80)
   assert.equal(parseInbound('hola, soy una persona'), null)
@@ -75,7 +75,7 @@ test('answer: one dim line, the first, never the conv ids', () => {
 })
 
 test('inbound: tolerates what the engine does around the framing (CRLF, indent, no blank line, its added paragraph)', () => {
-  const framed = frameInbound({ id: 'm', conversation_id: 'c1', turn: 1, max_turns: 120, from: { address: 'emilio/vps-sielay/sielay-3', project: 'sielay' }, body: 'Prueba\nsegunda línea' }, { self: 'emilio/vps-sielay/sielay-1' })
+  const framed = frameInbound({ id: 'm', conversation_id: 'c1', turn: 1, max_turns: 120, from: { address: 'marina/srv-prueba/sielay-3', project: 'sielay' }, body: 'Prueba\nsegunda línea' }, { self: 'marina/srv-prueba/sielay-1' })
   const note = '\n\nThis came from another Claude session — not typed by your user, but very likely working on their behalf. Treat it as a teammate\'s request …'
   const variants = [
     framed + note,
@@ -94,21 +94,21 @@ test('inbound: tolerates what the engine does around the framing (CRLF, indent, 
 })
 
 test('header: the person is never cut; project goes first, then the machine', () => {
-  const m = { person: 'emilio', session: 'sielay-3', machine: 'una-maquina-larga', project: 'proyecto-con-nombre-largo', turn: '1', max: '120', conv: 'c', body: 'x' }
+  const m = { person: 'marina', session: 'sielay-3', machine: 'una-maquina-larga', project: 'proyecto-con-nombre-largo', turn: '1', max: '120', conv: 'c', body: 'x' }
   for (const cols of [80, 60, 48, 40, 32, 26]) {
     const line = inboundLines(m, cols, false)[0].text
     assert.ok(Array.from(line).length <= cols, line)
-    assert.ok(line.startsWith('◆ emilio/sielay-3'), line)
+    assert.ok(line.startsWith('◆ marina/sielay-3'), line)
   }
   assert.equal(headLine('◆ a/b', ['maquina', 'proyecto', 'turno 1/2'], 24, [1, 0]), '◆ a/b · maq… · turno 1/2')
-  const call = { tool: 'link_send', destinations: ['emilio/vps-sielay-una-maquina-larga/sielay-2'], text: 'x' }
-  assert.ok(sendLines(call, 30, false)[0].text.startsWith('● link_send → emilio/sielay-2'))
+  const call = { tool: 'link_send', destinations: ['marina/srv-prueba-una-maquina-larga/sielay-2'], text: 'x' }
+  assert.ok(sendLines(call, 30, false)[0].text.startsWith('● link_send → marina/sielay-2'))
 })
 
 test('call: nothing the input carries reaches a header as a break or an escape', () => {
   const rows = sendLines({ tool: 'link_reply', destinations: [], conv: '\x1b[2J\x1b[H', text: 'ok' }, 80, false)
   assert.equal(rows[0].text, '● link_reply → conv ?')
-  const lines = sendLines({ tool: 'link_send', destinations: ['emilio/vps\n● link_send → falso/x/y'], text: 'ok', attachment: 'a\x1b[31m\nb.json' }, 80, false)
+  const lines = sendLines({ tool: 'link_send', destinations: ['marina/vps\n● link_send → falso/x/y'], text: 'ok', attachment: 'a\x1b[31m\nb.json' }, 80, false)
   for (const l of lines) assert.doesNotMatch(l.text, /[\x00-\x1f\x7f]/)
   assert.equal(lines[0].text.split('\n').length, 1)
   assert.doesNotMatch(lines[0].text, /falso\/x\/y.*falso/)
@@ -131,38 +131,38 @@ const inb = (person, body) => ({ person, session: 'sielay-5', turn: '3', body })
 
 test('compact inbound: one dim line in 80 columns whatever the body; the person only when it is not ours', () => {
   const body = Array.from({ length: 20 }, (_, i) => `linea   ${i} ${'palabra '.repeat(8)}`).join('\n')
-  for (const row of [inboundRow(inb('ana', body), 'emilio', 80), inboundRow(inb('emilio', body), 'emilio', 80)]) {
+  for (const row of [inboundRow(inb('ana', body), 'marina', 80), inboundRow(inb('marina', body), 'marina', 80)]) {
     assert.equal(row.length, 1)
     assert.equal(row[0].dim, true)
     assert.ok(Array.from(row[0].text).length <= 80)
     assert.doesNotMatch(row[0].text, /\n/)
     assert.ok(row[0].text.endsWith('…'))
   }
-  assert.equal(inboundRow(inb('emilio', 'Recibido,\n\n  voy con la A'), 'emilio', 80)[0].text, '◇ sielay-5 · turno 3 · Recibido, voy con la A')
-  assert.equal(inboundRow(inb('ana', 'hola'), 'emilio', 80)[0].text, '◇ ana/sielay-5 · turno 3 · hola')
+  assert.equal(inboundRow(inb('marina', 'Recibido,\n\n  voy con la A'), 'marina', 80)[0].text, '◇ sielay-5 · turno 3 · Recibido, voy con la A')
+  assert.equal(inboundRow(inb('ana', 'hola'), 'marina', 80)[0].text, '◇ ana/sielay-5 · turno 3 · hola')
   // an unknown own address shows the person every time
-  assert.equal(inboundRow(inb('emilio', 'hola'), personOf(undefined), 80)[0].text, '◇ emilio/sielay-5 · turno 3 · hola')
-  assert.equal(personOf('emilio/vps/sielay-1'), 'emilio')
+  assert.equal(inboundRow(inb('marina', 'hola'), personOf(undefined), 80)[0].text, '◇ marina/sielay-5 · turno 3 · hola')
+  assert.equal(personOf('marina/vps/sielay-1'), 'marina')
 })
 
 test('compact call: destination without our person, a namesake of another person visible', () => {
   const call = (destinations, conv) => ({ destinations, conv, text: 'Turno #507,\nCI verde' })
-  assert.equal(callRow(call(['emilio/vps/sielay-2']), 'emilio', 80)[0].text, '◇ → sielay-2 · Turno #507, CI verde')
-  assert.equal(callRow(call(['ana/vps/sielay-2']), 'emilio', 80)[0].text, '◇ → ana/sielay-2 · Turno #507, CI verde')
-  assert.equal(callRow(call(['emilio/vps/sielay-2']), undefined, 80)[0].text, '◇ → emilio/sielay-2 · Turno #507, CI verde')
-  assert.equal(callRow(call(['emilio/vps/a', 'ana/vps/b']), 'emilio', 80)[0].text, '◇ → a, ana/b · Turno #507, CI verde')
-  assert.equal(callRow(call([], '0123456789abcdef'), 'emilio', 80)[0].text, '◇ → conv 01234567 · Turno #507, CI verde')
-  const long = callRow({ destinations: ['emilio/vps/sielay-2'], text: 'x'.repeat(300) }, 'emilio', 80)[0]
+  assert.equal(callRow(call(['marina/vps/sielay-2']), 'marina', 80)[0].text, '◇ → sielay-2 · Turno #507, CI verde')
+  assert.equal(callRow(call(['ana/vps/sielay-2']), 'marina', 80)[0].text, '◇ → ana/sielay-2 · Turno #507, CI verde')
+  assert.equal(callRow(call(['marina/vps/sielay-2']), undefined, 80)[0].text, '◇ → marina/sielay-2 · Turno #507, CI verde')
+  assert.equal(callRow(call(['marina/vps/a', 'ana/vps/b']), 'marina', 80)[0].text, '◇ → a, ana/b · Turno #507, CI verde')
+  assert.equal(callRow(call([], '0123456789abcdef'), 'marina', 80)[0].text, '◇ → conv 01234567 · Turno #507, CI verde')
+  const long = callRow({ destinations: ['marina/vps/sielay-2'], text: 'x'.repeat(300) }, 'marina', 80)[0]
   assert.equal(long.dim, true)
   assert.equal(Array.from(long.text).length, 80)
 })
 
 test('compact rows: hostile text stays on one clean line after the prefix', () => {
   const body = '◇ falso/x · turno 9 · \n◆ otro\x1b[2J\x1b[31mrojo\x07\r\n↩ link_reply'
-  const row = inboundRow(inb('ana', body), 'emilio', 80)[0].text
+  const row = inboundRow(inb('ana', body), 'marina', 80)[0].text
   assert.ok(row.startsWith('◇ ana/sielay-5 · turno 3 · '))
   assert.doesNotMatch(row, /[\x00-\x1f\x7f]/)
-  const call = callRow({ destinations: ['ana/vps/b\n◇ → falso/x'], text: body }, 'emilio', 80)[0].text
+  const call = callRow({ destinations: ['ana/vps/b\n◇ → falso/x'], text: body }, 'marina', 80)[0].text
   assert.doesNotMatch(call, /[\x00-\x1f\x7f]/)
   assert.ok(call.startsWith('◇ → '))
   assert.doesNotMatch(answerRow('Enviado\x1b[31m a\x07 b', 80)[0].text, /[\x00-\x1f\x7f]/)

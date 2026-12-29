@@ -227,6 +227,12 @@ const EXPIRES = /(?:^|;)expires=[^\s;,]*,$/i;
 const VALOR_APARTE = /(?:[=:]|\b(?:bearer|basic))$/i;
 const ANTES_DEL_VALOR = /[ \t]+(?=\S)/y;
 const RESTO_FECHA = /[^;,\n]*/y;
+// Tras un «;», una palabra sin «=» que no es atributo ya no es cookie: «sid=; -u ana:x» o «… GMT; token = x». Puede ser una
+// bandera o un nombre con su clave detrás.
+const NO_ES_PAREJA = /^(?!(?:secure|httponly|partitioned)[;,]?$)[^=]+$/i;
+// Si el renglón acaba en algo que espera su valor abajo («token:», «-u», «{»), tapar el renglón dejaría la clave de abajo en
+// claro: ahí se deja que las otras reglas la lean.
+const VALOR_ABAJO = /(?:[:={[|>]|-u|bearer|basic)[ \t\r]*$/i;
 
 // «Cookie: a=x; b=y»: todas las parejas, no solo la primera. En «Set-Cookie: a=x; Path=/, b=y» también la segunda cookie.
 export function finCookie(t, i, lim, bloques) {
@@ -253,11 +259,14 @@ export function finCookie(t, i, lim, bloques) {
     ultima = desde;
     fin = sigue;
   }
-  if (fin < lim && VALOR_APARTE.test(t.slice(ultima, fin)) && cumple(ANTES_DEL_VALOR, t, fin)) {
-    // No se sabe hasta dónde llega ese valor («sid=a== -u ana:x»): se tapa hasta el final del renglón.
+  const aparte = fin < lim && VALOR_APARTE.test(t.slice(ultima, fin)) && cumple(ANTES_DEL_VALOR, t, fin);
+  if (aparte || (ultima > i && fin < lim && NO_ES_PAREJA.test(t.slice(ultima, fin)))) {
+    // No se sabe hasta dónde llega ese valor («sid=a== -u ana:x») ni qué lleva la palabra que no es cookie: se tapa hasta el
+    // final del renglón.
     let salto = t.indexOf('\n', fin);
     if (salto < 0) salto = t.length;
     else if (t[salto - 1] === '\r') salto--;
+    if (!aparte && VALOR_ABAJO.test(t.slice(Math.max(fin, salto - 40), salto))) return fin;
     return Math.min(salto, Math.max(lim, fin));
   }
   return fin;

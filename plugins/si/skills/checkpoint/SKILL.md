@@ -11,7 +11,7 @@ metadata:
   deps: "git configurado en el repo destino. Opcional: una sección '## Cierre de sesión' en el CLAUDE.md del repo o un descriptor de proyecto (p.ej. docs/projects/<slug>/project.json) para fijar archivo de estado, flujo de push y destino del handoff; si no existen, se usan los valores por defecto."
   installs: []
   risk: none
-  version: "2.11.4"
+  version: "2.11.5"
 ---
 
 # Checkpoint — cierre de sesión + handoff
@@ -110,7 +110,7 @@ Si ya escribiste la bitácora o el estado de esta tanda, dilo y sáltalo.
 4. Commits chicos y enfocados; separa por scope si aplica. Si el repo ya estaba limpio, dilo y sáltalo.
 
 ## Paso 4 — push (según el contrato)
-- **Por repo:** para cada repo tocado, usa el modo de su excepción en la línea `Push` si lo nombra; si no, el primer valor. Repórtalo por repo ("proyecto: rama+PR, PR #12; pve2-docs: main directo").
+- **Por repo:** para cada repo tocado, usa el modo de su excepción en la línea `Push` si lo nombra; si no, el primer valor. Repórtalo por repo ("proyecto: rama+PR, PR #12; proyecto-docs: main directo").
 - **Solo si hay un remoto PROPIO** (no el upstream ajeno del Paso 0).
 - **`rama+PR`:** push a la rama de feature (`git push -u origin <rama>` si pide upstream), nunca a `main`/`master` directo. Abre o actualiza el PR de cada repo tocado. Un PR nuevo sale listo para entrar solo: con la autoridad de merge de la tarea, el auto-merge va en el mismo paso (`gh pr merge <N> --auto --match-head-commit <sha> -R <repo>`); sin ella, se abre con `--label espera-si` y lo dices en el reporte.
 - **`main directo`:** push a la rama principal, solo porque el repo lo declara así. Sin PR.

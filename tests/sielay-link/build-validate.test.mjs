@@ -13,20 +13,20 @@ const validFull = () => ({
   stage: 4,
   status: 'running',
   title: 'Visor de builds autónomos',
-  repo: 'emiliovos/sielay',
+  repo: 'ana/proyecto',
   plan: 'plans/261020-builds-viewer/plan.md',
   branch: 'feat/builds-viewer',
   pr: 340,
   flags: ['--terminales', '--alcance produccion'],
   plan_progress: { done: 2, total: 7 },
   phase: 'phase-03',
-  gate: { stage: 3, approved_by: 'emilio', approved_at: '2026-10-20T22:30:00.000Z' },
+  gate: { stage: 3, approved_by: 'marina', approved_at: '2026-10-20T22:30:00.000Z' },
   summary: 'Plan aprobado: 7 fases; la 5 en paralelo con la 1.',
   subagents: [{ id: 'a1b2', type: 'fullstack-developer', description: 'Fase 1: hub', started_at: '2026-10-20T23:01:00.000Z' }],
   subagents_peak: 3,
   usage: { input_tokens: 120000, output_tokens: 18000, cache_read_input_tokens: 900000, cache_creation_input_tokens: 40000, turns: 41 },
   delivery: { merge_pr: 'pending', stamp: null, deploy_pending: true },
-  linear: 'VOS-260',
+  linear: 'ABC-123',
   links: [{ label: 'brainstorm', href: 'plans/reports/brainstorm-261020-builds-viewer.md' }],
   stage_since: '2026-10-20T23:00:00.000Z',
   started_at: '2026-10-20T21:40:00.000Z',
@@ -105,7 +105,7 @@ test('future-date: a date more than 5 min ahead of the clock is refused; ISO 860
 test('bad-link-scheme: only relative paths and https: links survive; the rest are dropped, not fatal', () => {
   const links = [
     { label: 'ok rel', href: 'plans/x.md' },
-    { label: 'ok https', href: 'https:' + '//github.com/emiliovos/sielay/pull/340' },
+    { label: 'ok https', href: 'https:' + '//github.com/ana/proyecto/pull/340' },
     { label: 'js', href: 'javascript:alert(1)' },
     { label: 'http', href: 'http:' + '//example.com' },
     { label: 'abs', href: '/etc/passwd' },
@@ -147,7 +147,7 @@ test('outcome: kept only with status done; unknown values refused; unknown field
 })
 
 test('gate: stage is required, as the hub requires it', () => {
-  assert.equal(validateBuild({ ...validMin(), gate: { approved_by: 'emilio', approved_at: '2026-10-20T22:30:00.000Z' } }, NOW).error, 'gate.stage')
+  assert.equal(validateBuild({ ...validMin(), gate: { approved_by: 'marina', approved_at: '2026-10-20T22:30:00.000Z' } }, NOW).error, 'gate.stage')
   assert.equal(validateBuild({ ...validMin(), gate: { stage: 3 } }, NOW).error, undefined)
 })
 

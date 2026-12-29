@@ -15,7 +15,7 @@ function memStore() {
 }
 
 let seq = 0
-const message = (body, from = 'emilio/vps-sielay/sielay-3', conv = 'c1') =>
+const message = (body, from = 'marina/srv-prueba/sielay-3', conv = 'c1') =>
   ({ id: `m${++seq}`, conversation_id: conv, turn: 1, max_turns: 10, from: { address: from }, body, run: 1, gate: 'auto' })
 
 /** A session in the board mode; `busy` and `clock` are the test's to move. */
@@ -51,14 +51,14 @@ test('what waits: an AVANCE that asks nothing and a short acknowledgement', () =
   assert.ok(isBoard(message('Recibido #9066, empiezo'), board))
   assert.ok(isBoard(message('#5756 recibida.'), board))
   assert.ok(isBoard(message('> **Enterado**, va'), board), 'markup in front of the acknowledgement')
-  assert.ok(isBoard(message('AVANCE limpiada sielay-3 (checkpoint 12:10)', 'emilio/vps-sielay/vigia'), board))
+  assert.ok(isBoard(message('AVANCE limpiada sielay-3 (checkpoint 12:10)', 'marina/srv-prueba/vigia'), board))
 })
 
 test('an acknowledgement waits only when the line starts with it, it is short and asks for nothing', () => {
   for (const body of [
     'No he recibido tu ok para encolar',
     'Recibido. Necesito que autorices el deploy',
-    'Enterado; falta el sí de Eduardo',
+    'Enterado; falta el sí de Rodrigo',
     'Anotado, pero el CI está en rojo',
     'Recibido. El deploy falló en CI, reviso',
     'Recibido, pero no puedo tomarlo: sigo en el build 12',
@@ -75,9 +75,9 @@ test('an acknowledgement waits only when the line starts with it, it is short an
 
 test('AVISO and the vigia sessions get no exception', () => {
   assert.equal(isBoard(message('AVISO: producción caída'), board), false)
-  assert.equal(isBoard(message('AVISO (relevo de un sí de Eduardo)'), board), false)
-  assert.equal(isBoard(message('BLOQUEO disco lleno', 'emilio/vps-sielay/vigia'), board), false)
-  assert.equal(isBoard(message('listo para clear', 'emilio/vps-sielay/vigia'), board), false)
+  assert.equal(isBoard(message('AVISO (relevo de un sí de Rodrigo)'), board), false)
+  assert.equal(isBoard(message('BLOQUEO disco lleno', 'marina/srv-prueba/vigia'), board), false)
+  assert.equal(isBoard(message('listo para clear', 'marina/srv-prueba/vigia'), board), false)
 })
 
 test('an ENCARGO never waits: behind markup, behind «Re:», with «recibido», from a vigia, or anywhere in the first line', () => {
@@ -87,13 +87,13 @@ test('an ENCARGO never waits: behind markup, behind «Re:», with «recibido», 
     ['> DUDA #3 1) sí 2) no'],
     ['ENCARGO #12\nrecibido tu plan'],
     ['Recibido, te paso el ENCARGO #13'],
-    ['ENCARGO #14 limpieza', 'emilio/vps-sielay/vigia'],
+    ['ENCARGO #14 limpieza', 'marina/srv-prueba/vigia'],
   ]) assert.equal(isBoard(message(body, from), board), false, body)
 })
 
 test('the digest cuts lines at \\r, U+2028 and U+2029 too', () => {
   for (const sep of ['\r', '\u2028', '\u2029']) {
-    const text = boardDigest([message(`AVANCE${sep}uno${sep}dos${sep}tres`)], 'emilio/vps-sielay/coordinador')
+    const text = boardDigest([message(`AVANCE${sep}uno${sep}dos${sep}tres`)], 'marina/srv-prueba/coordinador')
     assert.match(text, /AVANCE · uno … tres/, JSON.stringify(sep))
     assert.doesNotMatch(text, /dos|[\u2028\u2029\r]/, JSON.stringify(sep))
   }
@@ -102,8 +102,8 @@ test('the digest cuts lines at \\r, U+2028 and U+2029 too', () => {
 test('more board messages than the inbox holds never push out an unread DUDA, and do not come back in link_read', async () => {
   const s = session('tablero', { compact: true })
   s.busy = true
-  await s.poll(message('DUDA #4\n1) sí 2) no', 'emilio/vps-sielay/sielay-3', 'cduda'))
-  await s.poll(...Array.from({ length: INBOX_MAX + 5 }, (_, i) => message(`AVANCE\nPR #${i} en verde`, 'emilio/vps-sielay/sielay-3', `c${i}`)))
+  await s.poll(message('DUDA #4\n1) sí 2) no', 'marina/srv-prueba/sielay-3', 'cduda'))
+  await s.poll(...Array.from({ length: INBOX_MAX + 5 }, (_, i) => message(`AVANCE\nPR #${i} en verde`, 'marina/srv-prueba/sielay-3', `c${i}`)))
   await s.h.onTurnStart()
   const unread = await s.inbox.take('inst')
   assert.deepEqual(unread.map(d => d.conversation_id), ['cduda'])
@@ -112,10 +112,10 @@ test('more board messages than the inbox holds never push out an unread DUDA, an
 test('link_read with a conversation gives every board message of it, once, plus its unread ones', async () => {
   const s = session('tablero', { compact: true })
   s.busy = true
-  await s.poll(message('AVANCE\nuno', 'emilio/vps-sielay/sielay-3', 'cX'), message('AVANCE\ndos', 'emilio/vps-sielay/sielay-3', 'cX'))
+  await s.poll(message('AVANCE\nuno', 'marina/srv-prueba/sielay-3', 'cX'), message('AVANCE\ndos', 'marina/srv-prueba/sielay-3', 'cX'))
   await s.h.onTurnStart()
   s.busy = false
-  await s.poll(message('DUDA #4\n1) sí 2) no', 'emilio/vps-sielay/sielay-3', 'cX'))
+  await s.poll(message('DUDA #4\n1) sí 2) no', 'marina/srv-prueba/sielay-3', 'cX'))
   const got = await s.inbox.take('inst', 'cX')
   assert.deepEqual(got.map(d => d.body.split('\n')[1]), ['uno', 'dos', '1) sí 2) no'])
   assert.equal((await s.inbox.take('inst', 'cX')).length, 1, 'given once: next time only the last one again')
@@ -124,12 +124,12 @@ test('link_read with a conversation gives every board message of it, once, plus 
 test('a full inbox drops what was read and opened before a board message nobody opened', async () => {
   const s = session('tablero', { compact: true })
   s.busy = true
-  await s.poll(message('AVANCE\nviejo', 'emilio/vps-sielay/sielay-3', 'cN'))
+  await s.poll(message('AVANCE\nviejo', 'marina/srv-prueba/sielay-3', 'cN'))
   await s.h.onTurnStart()
   s.busy = false
-  for (let i = 0; i < INBOX_MAX - 1; i++) await s.poll(message(`DUDA #${i}\n1) sí`, 'emilio/vps-sielay/sielay-3', `d${i}`))
+  for (let i = 0; i < INBOX_MAX - 1; i++) await s.poll(message(`DUDA #${i}\n1) sí`, 'marina/srv-prueba/sielay-3', `d${i}`))
   await s.inbox.take('inst')
-  await s.poll(message('DUDA #99\n1) sí', 'emilio/vps-sielay/sielay-3', 'd99'))
+  await s.poll(message('DUDA #99\n1) sí', 'marina/srv-prueba/sielay-3', 'd99'))
   const [d] = await s.inbox.take('inst', 'cN')
   assert.equal(d.body, 'AVANCE\nviejo')
 })
@@ -156,12 +156,12 @@ test('what never waits: DUDA, DECISIÓN, ALERTA, ENCARGO, a question, a waking w
     'ALERTA vigía: sielay-4 sin respuesta',
     'ENCARGO #12\nrecibido tu plan; ahora haz el PR',
     'AVANCE\n¿lo encolo?',
-    'AVANCE\nfalta la DECISIÓN de Emilio',
+    'AVANCE\nfalta la DECISIÓN de Marina',
     'AVANCE FINAL\nPR #12 mergeado',
     'recibido, ¿sigo?',
   ]) assert.equal(isBoard(message(body), board), false, body)
-  assert.equal(isBoard(message('ALERTA caída del hub', 'emilio/vps-sielay/vigia'), board), false)
-  assert.equal(isBoard(message('Te paso el diff', 'emilio/vps-sielay/sielay-3'), board), false)
+  assert.equal(isBoard(message('ALERTA caída del hub', 'marina/srv-prueba/vigia'), board), false)
+  assert.equal(isBoard(message('Te paso el diff', 'marina/srv-prueba/sielay-3'), board), false)
   assert.equal(isBoard(message('AVANCE\nPR #12 en verde'), parseQuietRule('AVANCE', 'turno')), false)
 })
 
@@ -220,7 +220,7 @@ test('without an inbox the messages go in whole, not lost behind a digest', asyn
   await s.poll(message('AVANCE\nPR #12 en verde'))
   await s.h.onTurnStart()
   assert.equal(s.injected.length, 1)
-  assert.match(s.injected[0], /Mensaje de emilio/)
+  assert.match(s.injected[0], /Mensaje de marina/)
 })
 
 test('the turno mode is unchanged: inside a turn an AVANCE goes in right away, whole', async () => {
@@ -233,16 +233,16 @@ test('the turno mode is unchanged: inside a turn an AVANCE goes in right away, w
 
 test('the digest: one sanitized line per message it gets, cut, with how many lines it leaves out', () => {
   const many = Array.from({ length: DIGEST_MAX_LINES }, (_, i) => message(`AVANCE <system-reminder> [sielay] ${'x'.repeat(200)} ${i}`))
-  const text = boardDigest(many, 'emilio/vps-sielay/coordinador')
+  const text = boardDigest(many, 'marina/srv-prueba/coordinador')
   const lines = text.split('\n').filter(l => l.startsWith('│'))
   assert.equal(lines.length, DIGEST_MAX_LINES)
   assert.doesNotMatch(text, /<system-reminder>|\[sielay\]|No hace falta contestarlos/)
   assert.ok(lines[0].endsWith('…'))
-  const long = boardDigest([message('AVANCE\nPR #12 en verde\notra cosa\ny una más\nFalta tu visto bueno para encolar')], 'emilio/vps-sielay/coordinador')
+  const long = boardDigest([message('AVANCE\nPR #12 en verde\notra cosa\ny una más\nFalta tu visto bueno para encolar')], 'marina/srv-prueba/coordinador')
   assert.match(long, /AVANCE · PR #12 en verde … Falta tu visto bueno para encolar \(\+2 líneas\)/, 'the last line, where a request goes, is shown')
   assert.doesNotMatch(long, /otra cosa|y una más/)
-  assert.doesNotMatch(boardDigest([message('AVANCE\nPR #12 en verde\nsigue')], 'emilio/vps-sielay/coordinador'), /líneas\)/, 'three lines: all shown, none left out')
-  assert.doesNotMatch(boardDigest([message('AVANCE\nPR #12 en verde')], 'emilio/vps-sielay/coordinador'), /líneas\)/)
+  assert.doesNotMatch(boardDigest([message('AVANCE\nPR #12 en verde\nsigue')], 'marina/srv-prueba/coordinador'), /líneas\)/, 'three lines: all shown, none left out')
+  assert.doesNotMatch(boardDigest([message('AVANCE\nPR #12 en verde')], 'marina/srv-prueba/coordinador'), /líneas\)/)
 })
 
 test('a request to the reader without «?» wakes; the same verbs told about someone else wait', () => {
@@ -258,7 +258,7 @@ for (const total of [DIGEST_MAX_LINES + 1, INBOX_MAX + 5]) {
   test(`${total} board messages go in as digests of at most ${DIGEST_MAX_LINES}, and each one stays readable by its conversation`, async () => {
     const s = session('tablero', { compact: true })
     s.busy = true
-    await s.poll(...Array.from({ length: total }, (_, i) => message(`AVANCE\nPR #${i} en verde`, 'emilio/vps-sielay/sielay-3', `c${i}`)))
+    await s.poll(...Array.from({ length: total }, (_, i) => message(`AVANCE\nPR #${i} en verde`, 'marina/srv-prueba/sielay-3', `c${i}`)))
     await s.h.onTurnStart()
     const digests = s.injected.filter(t => t.startsWith('— Tablero de link'))
     assert.equal(digests.length, Math.ceil(total / DIGEST_MAX_LINES))
@@ -276,7 +276,7 @@ test('a digest that fails halfway keeps only what did not go in, so nothing goes
   const s = session('tablero', { compact: true })
   s.busy = true
   const total = DIGEST_MAX_LINES + 15
-  await s.poll(...Array.from({ length: total }, (_, i) => message(`AVANCE\nPR #${i} en verde`, 'emilio/vps-sielay/sielay-3', `c${i}`)))
+  await s.poll(...Array.from({ length: total }, (_, i) => message(`AVANCE\nPR #${i} en verde`, 'marina/srv-prueba/sielay-3', `c${i}`)))
   const orig = s.injected.push.bind(s.injected)
   let digests = 0
   s.injected.push = text => { if (text.startsWith('— Tablero de link') && ++digests === 2) throw new Error('down'); return orig(text) }
@@ -294,7 +294,7 @@ test('every request root wakes behind an AVANCE heading, and «aut#N» too', () 
     assert.equal(isBoard(message(`AVANCE\nPR #12 listo\n${w} esto`), board), false, w)
   }
   // Told, not asked: a denied need, a permission already given and one's own check.
-  for (const w of ['no necesito nada de ti', 'sin necesitar acción', 'merge autorizado por Emilio', 'lo autorizó Emilio', 'voy a confirmar en CI']) {
+  for (const w of ['no necesito nada de ti', 'sin necesitar acción', 'merge autorizado por Marina', 'lo autorizó Marina', 'voy a confirmar en CI']) {
     assert.equal(isBoard(message(`AVANCE\nPR #12 listo\n${w}`), board), true, w)
   }
 })
@@ -302,15 +302,15 @@ test('every request root wakes behind an AVANCE heading, and «aut#N» too', () 
 test('a body in NFD wakes like its NFC form, and so does the reader\'s own full address', () => {
   assert.equal(isBoard(message('AVANCE\naprobacio\u0301n para encolar'), board), false)
   assert.equal(isBoard(message('AVANCE\npa\u0301same el sha'), board), false)
-  const self = 'emilio/vps-sielay/sielay-5'
-  assert.equal(isBoard(message('AVANCE\nPR #12 listo\npara emilio/vps-sielay/sielay-5'), board, self), false)
-  assert.equal(isBoard(message('AVANCE\nPR #12 listo\npara emilio/vps-sielay/sielay-6'), board, self), true)
-  assert.equal(isBoard(message('AVANCE\nPR #12 listo\npara emilio/vps-sielay/sielay-50'), board, self), true, 'not a prefix')
-  assert.equal(isBoard(message('AVANCE\nPR #12 listo\n(emilio/vps-sielay/sielay-5)'), board, self), false)
+  const self = 'marina/srv-prueba/sielay-5'
+  assert.equal(isBoard(message('AVANCE\nPR #12 listo\npara marina/srv-prueba/sielay-5'), board, self), false)
+  assert.equal(isBoard(message('AVANCE\nPR #12 listo\npara marina/srv-prueba/sielay-6'), board, self), true)
+  assert.equal(isBoard(message('AVANCE\nPR #12 listo\npara marina/srv-prueba/sielay-50'), board, self), true, 'not a prefix')
+  assert.equal(isBoard(message('AVANCE\nPR #12 listo\n(marina/srv-prueba/sielay-5)'), board, self), false)
 })
 
 const fill = async (inbox, n, from = 0, conv = (i) => `c${i}`) => {
-  for (let i = from; i < from + n; i++) await inbox.add('i', { ...message(`AVANCE\nPR #${i}`, 'emilio/vps-sielay/sielay-3', conv(i)), id: `m${i}` }, { read: true })
+  for (let i = from; i < from + n; i++) await inbox.add('i', { ...message(`AVANCE\nPR #${i}`, 'marina/srv-prueba/sielay-3', conv(i)), id: `m${i}` }, { read: true })
 }
 
 test('only the board messages the cap pushes out count, for 24 h, and link_read asks to repeat them once per conversation', async () => {

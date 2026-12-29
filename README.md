@@ -47,7 +47,7 @@ Ejemplo de un repo que cierra en un solo archivo, trabaja en `main` y entrega el
 Si unos repos se pushean distinto que otros (por ejemplo, el repo del proyecto va por PR y los de docs y planes van directo a `main`), agrega excepciones a la línea `Push` después de `;`, nombrando cada repo por la carpeta raíz de su checkout. El primer valor aplica a todos los repos que no nombres:
 
 ```
-- Push: rama+PR; pve2-docs, pve2-plans: main directo
+- Push: rama+PR; proyecto-docs, proyecto-planes: main directo
 ```
 
 El modo `continuar` no usa el estado ni el push del contrato: no escribe bitácora ni docs, no pushea y siempre entrega el handoff en pantalla. El modo `autonomo` (para terminales de un build que reinician su contexto) es `continuar` sin preguntas y con el handoff en `~/handoffs/<sesion>.md`, de 40 líneas como máximo.

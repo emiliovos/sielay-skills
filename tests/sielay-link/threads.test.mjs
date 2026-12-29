@@ -6,7 +6,7 @@ import {
 } from '../../plugins/sielay-link/mod/link-threads.js'
 
 const MIN = 60_000
-const SELF = 'emilio/vps-sielay/sielay-6'
+const SELF = 'marina/srv-prueba/sielay-6'
 
 /** A registry on an in-memory state with a clock the test moves. */
 function rig(start = Date.UTC(2026, 9, 26, 19, 40)) {
@@ -24,7 +24,7 @@ function rig(start = Date.UTC(2026, 9, 26, 19, 40)) {
 }
 const delivery = (conv, seq, extra = {}) => ({
   id: `m-${conv}-${seq}`, conversation_id: conv, seq, turn: seq, max_turns: 40,
-  from: { address: 'emilio/vps-sielay/operacion', project: 'sielay' }, body: 'hola', sent_at: '2026-10-26T19:42:00.000Z', ...extra,
+  from: { address: 'marina/srv-prueba/operacion', project: 'sielay' }, body: 'hola', sent_at: '2026-10-26T19:42:00.000Z', ...extra,
 })
 
 test('numbers: the lowest free one among the open threads, and a closed thread gives its number back', async () => {
@@ -33,7 +33,7 @@ test('numbers: the lowest free one among the open threads, and a closed thread g
   const b = await recordInbound(threads, delivery('b', 1))
   const c = await recordInbound(threads, delivery('c', 1))
   assert.deepEqual([a.n, b.n, c.n], [1, 2, 3])
-  await recordInbound(threads, delivery('a', 2, { conversation: { status: 'closed', closed_reason: 'end', closed_by: 'emilio/vps-sielay/operacion' } }))
+  await recordInbound(threads, delivery('a', 2, { conversation: { status: 'closed', closed_reason: 'end', closed_by: 'marina/srv-prueba/operacion' } }))
   const d = await recordInbound(threads, delivery('d', 1))
   assert.equal(d.n, 1)
   assert.deepEqual([threadGlyph(1), threadGlyph(10), threadGlyph(20), threadGlyph(21), threadGlyph(0)], ['①', '⑩', '⑳', '', ''])
@@ -58,11 +58,11 @@ test('crossed is fixed when the event happens: the first thread stays unnumbered
   const second = await recordInbound(threads, delivery('b', 1))
   assert.deepEqual([second.crossed, second.first], [true, true])
   h.now += MIN
-  const out = await recordOutbound(threads, { toolUseId: 'tu1', conv: 'a', to: 'emilio/vps-sielay/operacion', turn: 2 }, SELF)
+  const out = await recordOutbound(threads, { toolUseId: 'tu1', conv: 'a', to: 'marina/srv-prueba/operacion', turn: 2 }, SELF)
   assert.deepEqual([out.crossed, out.first, out.n, out.out], [true, false, 1, true])
   assert.equal(markFrom(await threads.read(), 'a#1').crossed, false, 'an earlier mark never changes')
   // b closes; a keeps its number from then on
-  await recordInbound(threads, delivery('b', 2, { conversation: { status: 'closed', closed_reason: 'end', closed_by: 'emilio/vps-sielay/operacion' } }))
+  await recordInbound(threads, delivery('b', 2, { conversation: { status: 'closed', closed_reason: 'end', closed_by: 'marina/srv-prueba/operacion' } }))
   h.now += MIN
   assert.equal((await recordInbound(threads, delivery('a', 3))).crossed, true)
 })
@@ -91,11 +91,11 @@ test('turns = the highest turn seen; a redelivery (run=1) keeps its mark and cou
 
 test('the closure is marked once per thread, on the highest turn of the poll', async () => {
   const { threads } = rig()
-  const closed = { status: 'closed', closed_reason: 'end', closed_by: 'emilio/vps-sielay/operacion' }
+  const closed = { status: 'closed', closed_reason: 'end', closed_by: 'marina/srv-prueba/operacion' }
   const low = await recordInbound(threads, delivery('a', 1, { conversation: closed }), { last: false })
   const high = await recordInbound(threads, delivery('a', 3, { conversation: closed }), { last: true })
   assert.equal(low.closed, undefined)
-  assert.deepEqual(high.closed, { by: 'emilio/vps-sielay/operacion', reason: 'end', at: high.closed.at, hhmm: high.hhmm, turns: 3 })
+  assert.deepEqual(high.closed, { by: 'marina/srv-prueba/operacion', reason: 'end', at: high.closed.at, hhmm: high.hhmm, turns: 3 })
   const after = await recordInbound(threads, delivery('a', 4, { conversation: closed }))
   assert.equal(after.closed, undefined, 'a second card of a closed thread marks no second closure')
 })
@@ -112,14 +112,14 @@ test('the hub status maps to a closure: capped is «cap», archived is closed, o
 
 test('what this session sends: end closes by itself, a 409 is a refusal with the hub reason, the gate becomes the state', async () => {
   const { threads } = rig()
-  const end = await recordOutbound(threads, { toolUseId: 'tu-end', conv: 'a', to: 'emilio/vps-sielay/operacion', turn: 4, end: true }, SELF)
+  const end = await recordOutbound(threads, { toolUseId: 'tu-end', conv: 'a', to: 'marina/srv-prueba/operacion', turn: 4, end: true }, SELF)
   assert.equal(end.closed.by, SELF)
   assert.equal(end.closed.turns, 4)
-  const refused = await recordOutbound(threads, { toolUseId: 'tu-409', conv: 'b', to: 'emilio/pve2/sielay-3', closed: { by: undefined, reason: 'idle' } }, SELF)
+  const refused = await recordOutbound(threads, { toolUseId: 'tu-409', conv: 'b', to: 'marina/lab1/sielay-3', closed: { by: undefined, reason: 'idle' } }, SELF)
   assert.deepEqual([refused.refused, refused.closed.reason, refused.closed.turns], [true, 'idle', 0])
-  const held = await recordOutbound(threads, { toolUseId: 'tu-held', conv: 'c', to: 'emilio/pve2/sielay-3', gate: 'held', turn: 1 }, SELF)
+  const held = await recordOutbound(threads, { toolUseId: 'tu-held', conv: 'c', to: 'marina/lab1/sielay-3', gate: 'held', turn: 1 }, SELF)
   assert.equal(held.state, 'held')
-  assert.equal((await recordOutbound(threads, { toolUseId: 'tu-auto', conv: 'd', to: 'emilio/pve2/sielay-3', gate: 'auto' }, SELF)).state, undefined)
+  assert.equal((await recordOutbound(threads, { toolUseId: 'tu-auto', conv: 'd', to: 'marina/lab1/sielay-3', gate: 'auto' }, SELF)).state, undefined)
   assert.equal(await recordOutbound(threads, { toolUseId: undefined, conv: 'e', to: 'a/b/c' }, SELF), null, 'no tool_use_id, no mark')
 })
 

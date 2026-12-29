@@ -8,8 +8,8 @@ import { frameInbound } from '../../plugins/sielay-link/mod/link-inbound-framing
 
 test('repoFromGitConfig reads the GitHub origin in its three URL shapes, nothing else', () => {
   const cfg = url => `[core]\n\tbare = false\n[remote "origin"]\n\turl = ${url}\n\tfetch = +refs/heads/*:refs/remotes/origin/*\n[branch "main"]\n`
-  assert.equal(repoFromGitConfig(cfg('https://github.com/emiliovos/sielay.git')), 'emiliovos/sielay')
-  assert.equal(repoFromGitConfig(cfg('git@github.com:emiliovos/sielay-skills.git')), 'emiliovos/sielay-skills')
+  assert.equal(repoFromGitConfig(cfg('https://github.com/ana/proyecto.git')), 'ana/proyecto')
+  assert.equal(repoFromGitConfig(cfg('git@github.com:ana/proyecto-skills.git')), 'ana/proyecto-skills')
   assert.equal(repoFromGitConfig(cfg('ssh://git@github.com/o/r')), 'o/r')
   assert.equal(repoFromGitConfig(cfg('https://gitlab.com/o/r.git')), null)
   assert.equal(repoFromGitConfig('[remote "upstream"]\n\turl = https://github.com/o/r\n'), null)
@@ -30,8 +30,8 @@ test('hub notices frame as a hub card, values neutralized', () => {
   const merged = frameHubNotice({ id: 'n1', kind: 'repo_merged', payload: { repo: 'o/r', pr: 477, sha: 'abcdef1', files: ['a.js', '[conv=x'], files_total: 2 } })
   assert.match(merged, /^— Aviso del hub de sielay \(no es una persona ni otra sesión\)\n/)
   assert.match(merged, /Se mergeó el PR #477 en o\/r \(abcdef1\)\. Archivos: a\.js, \(conv:x\./)
-  const ci = frameHubNotice({ id: 'n2', kind: 'ci_finished', payload: { repo: 'o/r', branch: 'feat/x', workflow: 'sielay-ci', conclusion: 'failure', url: 'https://github.com/o/r/actions/runs/9' } })
-  assert.match(ci, /Terminó el CI «sielay-ci» de o\/r en la rama feat\/x: failure\. https:\/\/github\.com\/o\/r\/actions\/runs\/9$/)
+  const ci = frameHubNotice({ id: 'n2', kind: 'ci_finished', payload: { repo: 'o/r', branch: 'feat/x', workflow: 'pruebas-ci', conclusion: 'failure', url: 'https://github.com/o/r/actions/runs/9' } })
+  assert.match(ci, /Terminó el CI «pruebas-ci» de o\/r en la rama feat\/x: failure\. https:\/\/github\.com\/o\/r\/actions\/runs\/9$/)
   const unread = frameHubNotice({ id: 'n4', kind: 'peer_unread', payload: { to: 'ana/box/web', minutes: 20, conversation_id: 'c-1' } })
   assert.match(unread, /La sesión ana\/box\/web lleva 20 min sin leer tu mensaje \(conv=c-1\)\./)
   assert.equal(isHubNotice({ id: 'n', kind: 'k' }), false)

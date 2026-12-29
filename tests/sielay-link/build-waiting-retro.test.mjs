@@ -8,8 +8,8 @@ const NOW = Date.parse('2026-10-24T22:00:00Z')
 const base = { build_id: 'sielay-x', role: 'coordinator', stage: 4, status: 'blocked' }
 
 test('waiting: kept with blocked, texts capped, a safe href kept and a bad one dropped', () => {
-  const { build } = validateBuild({ ...base, waiting: { on: 'terminal', who: 'emilio/vps-sielay/sielay-5', what: 'w'.repeat(200), next: 'al mergear', href: '/builds/x' } }, NOW)
-  assert.deepEqual(build.waiting, { on: 'terminal', who: 'emilio/vps-sielay/sielay-5', what: 'w'.repeat(160), next: 'al mergear', href: '/builds/x' })
+  const { build } = validateBuild({ ...base, waiting: { on: 'terminal', who: 'marina/srv-prueba/sielay-5', what: 'w'.repeat(200), next: 'al mergear', href: '/builds/x' } }, NOW)
+  assert.deepEqual(build.waiting, { on: 'terminal', who: 'marina/srv-prueba/sielay-5', what: 'w'.repeat(160), next: 'al mergear', href: '/builds/x' })
   for (const href of ['//evil.example', '/\\evil', 'javascript:alert(1)', 'http://x.y', '/']) {
     assert.equal(validateBuild({ ...base, waiting: { on: 'you', href } }, NOW).build.waiting.href, undefined, href)
   }

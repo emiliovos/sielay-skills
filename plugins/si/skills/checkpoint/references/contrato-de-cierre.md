@@ -38,7 +38,7 @@ La línea `Reporte` es opcional; sus partes van separadas por `;`:
 Si unos repos se pushean distinto que otros (p.ej. el repo del proyecto va por PR y los repos de docs y planes van directo a main), agrega excepciones a la línea `Push` después de `;`, nombrando cada repo por la carpeta raíz de su checkout:
 
 ```
-- Push: rama+PR; pve2-docs, pve2-plans: main directo
+- Push: rama+PR; proyecto-docs, proyecto-planes: main directo
 ```
 
 El primer valor aplica a todo repo que no esté nombrado. Puede haber varias excepciones separadas por `;` (`- Push: rama+PR; docs, plans: main directo; sandbox: no pushear`). Cada repo aparece una sola vez.

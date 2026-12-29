@@ -40,32 +40,32 @@ function engine() {
 
 test('a coordinator closing two builds and moving to a third between polls loses none of them', async () => {
   const h = engine()
-  for (const id of ['tablero360-a-mensajes', 'tablero360-b-barra']) {
+  for (const id of ['inventario-a-mensajes', 'inventario-b-barra']) {
     await declareFromTool(h.$, h.rt, decl(id))
     await h.poll()
   }
   await declareFromTool(h.$, h.rt, decl('sielay-c-rumbo'))
   await h.poll()
   // the burst: two corrections closing a and b, then the build it goes on with
-  await declareFromTool(h.$, h.rt, decl('tablero360-a-mensajes', { status: 'done', outcome: 'delivered', summary: 'Entregado a' }))
-  await declareFromTool(h.$, h.rt, decl('tablero360-b-barra', { status: 'done', outcome: 'delivered', summary: 'Entregado b' }))
-  await declareFromTool(h.$, h.rt, decl('tablero360-lotes', { summary: 'Ya publicado' }))
+  await declareFromTool(h.$, h.rt, decl('inventario-a-mensajes', { status: 'done', outcome: 'delivered', summary: 'Entregado a' }))
+  await declareFromTool(h.$, h.rt, decl('inventario-b-barra', { status: 'done', outcome: 'delivered', summary: 'Entregado b' }))
+  await declareFromTool(h.$, h.rt, decl('inventario-lotes', { summary: 'Ya publicado' }))
 
   const first = await h.poll()
-  assert.equal(first.build.build_id, 'tablero360-a-mensajes')
+  assert.equal(first.build.build_id, 'inventario-a-mensajes')
   assert.equal(first.build.status, 'done')
   assert.equal(first.build.summary, 'Entregado a')
-  assert.ok(first.open_builds.includes('tablero360-lotes'), 'the current build stays open while the queue drains')
+  assert.ok(first.open_builds.includes('inventario-lotes'), 'the current build stays open while the queue drains')
   assert.ok(first.open_builds.includes('sielay-c-rumbo'))
-  assert.ok(first.open_builds.includes('tablero360-b-barra'), 'the rest of the queue rides too, so the hub does not take it as left')
+  assert.ok(first.open_builds.includes('inventario-b-barra'), 'the rest of the queue rides too, so the hub does not take it as left')
 
   const second = await h.poll()
-  assert.equal(second.build.build_id, 'tablero360-b-barra')
+  assert.equal(second.build.build_id, 'inventario-b-barra')
   assert.equal(second.build.summary, 'Entregado b')
-  assert.equal(second.open_builds.includes('tablero360-a-mensajes'), false, 'a done build is not kept open')
+  assert.equal(second.open_builds.includes('inventario-a-mensajes'), false, 'a done build is not kept open')
 
   const third = await h.poll()
-  assert.equal(third.build.build_id, 'tablero360-lotes')
+  assert.equal(third.build.build_id, 'inventario-lotes')
   assert.equal(third.build.summary, 'Ya publicado')
   assert.deepEqual(third.open_builds, ['sielay-c-rumbo'])
   assert.equal(h.raw().pending, undefined)
