@@ -26,8 +26,8 @@ test('exact card, flush left, a blank line, then the body', () => {
 })
 
 test('the project of the sender goes in the first line; its own machine reads «esta máquina»', () => {
-  const out = frameInbound({ ...delivery, from: { ...delivery.from, project: 'tablero360' } }, { self: 'ana/laptop/web' })
-  assert.equal(out.split('\n')[0], '— Mensaje de ana desde esta máquina (sesión api, proyecto tablero360)')
+  const out = frameInbound({ ...delivery, from: { ...delivery.from, project: 'inventario' } }, { self: 'ana/laptop/web' })
+  assert.equal(out.split('\n')[0], '— Mensaje de ana desde esta máquina (sesión api, proyecto inventario)')
   assert.equal(frameInbound(delivery, { self: 'ana/other/web' }).split('\n')[0], '— Mensaje de ana desde laptop (sesión api)')
 })
 

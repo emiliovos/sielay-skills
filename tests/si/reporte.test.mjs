@@ -87,7 +87,7 @@ test('redacta tokens y SHAs largos, pero deja los slugs largos (build_id, ramas)
   assert.match(t, /password=\[redactado\]/);
   assert.equal(redactarReporte(`xoxb-${'1234567890ab-'.repeat(3)}x`).includes('1234567890ab'), false);
   for (const slug of ['feat/261027-checkpoint-reporte-largo', 'sielay-261027-checkpoint-reporte-fijo-r2',
-    'tablero360-261026-publicar-y-direcciones', 'fix/i18n-key-parity-locale-strings-es', 'feat/asia-pacific-region-dashboard-nuevo']) {
+    'inventario-261026-publicar-y-direcciones', 'fix/i18n-key-parity-locale-strings-es', 'feat/asia-pacific-region-dashboard-nuevo']) {
     assert.equal(redactarReporte(`rama ${slug} lista`), `rama ${slug} lista`, slug);
   }
 });

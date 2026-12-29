@@ -5,7 +5,7 @@ import { frameThread, parseThread } from '../../plugins/sielay-link/mod/link-thr
 import { inboundThreadRows, outboundTurnRows, outboundAnswerRows, threadCardLines } from '../../plugins/sielay-link/mod/link-thread-rows.js'
 import { width } from '../../plugins/sielay-link/mod/link-render-text.js'
 
-const SELF = 'emilio/vps-sielay/sielay-6'
+const SELF = 'marina/srv-prueba/sielay-6'
 const at = (h, m) => new Date(2026, 9, 26, h, m).getTime()
 
 /** A session that lives through the two crossed threads of the design demo. */
@@ -33,8 +33,8 @@ function session() {
   return { h, threads, ctx, inbound, outbound }
 }
 
-const OP = 'emilio/vps-sielay/operacion'
-const S3 = 'emilio/pve2/sielay-3'
+const OP = 'marina/srv-prueba/operacion'
+const S3 = 'marina/lab1/sielay-3'
 
 async function demo(cols = 80) {
   const s = session()
@@ -54,7 +54,7 @@ test('the two crossed threads of the design: header on the first turn, numbers o
   assert.deepEqual(rows, [
     '① operacion ⇄ sielay-6 · esta máquina · proyecto sielay',
     '   19:42  operacion → sielay-6 · Arranca el build del formato A; demo de 2 hilo…',
-    '② sielay-3 ⇄ sielay-6 · pve2 · proyecto sielay-skills',
+    '② sielay-3 ⇄ sielay-6 · lab1 · proyecto sielay-skills',
     '②  19:44  sielay-3 → sielay-6 · ¿Vas a tocar link-render-text.js? Yo tengo un c…',
     '①  19:45  sielay-6 → operacion · Demo lista; va el Frame con 6 criterios',
     '②  19:46  sielay-6 → sielay-3 · Sí, es mío en este build; no lo toques',
@@ -119,7 +119,7 @@ test('no line is wider than the terminal, from 24 to 80 columns, whatever the na
   }
   const s = session()
   const long = 'proyecto-con-un-nombre-muy-largo-que-no-cabe'
-  const rows = await s.inbound(at(19, 42), 'c1', 1, 'emilio/una-maquina-con-nombre-largo/una-sesion-larguisima', 'x'.repeat(300), long, undefined, 24)
+  const rows = await s.inbound(at(19, 42), 'c1', 1, 'marina/una-maquina-con-nombre-largo/una-sesion-larguisima', 'x'.repeat(300), long, undefined, 24)
   for (const row of rows) assert.ok(width(row) <= 24, `«${row}»`)
   assert.ok(rows[0].startsWith('①'), 'the number is never what gets cut')
   const card = threadCardLines(parseThread(frameThread([{ id: 'x', conversation_id: 'c1', turn: 1, max_turns: 40, from: { address: OP, project: long }, body: 'palabra '.repeat(40) }], { self: SELF, registry: s.h.reg })), 24)

@@ -171,7 +171,7 @@ r="$(nuevo_repo sin-python-arranque)"; D="$(notas "$r")"
 out="$(printf '{}' | (cd "$r" && PATH="$binsin" bash "$S/session-start.sh"))"
 check "sin python3 en SessionStart: avisa en ese momento" 'grep -q "falta python3" <<<"$out" && [ ! -f "$D/falta-python3" ]'
 
-# --- Revisión de Tablero360
+# --- Revisión de un tablero de ejemplo
 r="$(nuevo_repo bash)"; D="$(notas "$r")"
 gancho session-start.sh "$r" b1 '"source":"startup"' >/dev/null
 envejecer "$D/b1.meta" inicio 1900

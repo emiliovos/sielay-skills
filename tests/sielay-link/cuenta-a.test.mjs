@@ -6,8 +6,8 @@ import { sessionDir } from '../../plugins/sielay-link/mod/link-session-payload.j
 import { createDeliveryAdapter } from '../../plugins/sielay-link/mod/link-delivery-adapter.js'
 
 const LOGIN = { orgId: 'org-synthetic-1', email: 'Persona@Example.test' }
-const ADDR = 'emilio/vps-sielay/sielay-3'
-const TO = 'emilio/vps-sielay/coordinador'
+const ADDR = 'marina/srv-prueba/sielay-3'
+const TO = 'marina/srv-prueba/coordinador'
 
 /** Deps with a fake hub that answers `answer` and records what it is sent. */
 function deps({ answer = { address: ADDR, estado: 'cuenta_a', alerta_a: TO }, env = { CLAUDE_CODE_ENTRYPOINT: 'cli' }, login = LOGIN, cwd = '/home/x/repo' } = {}) {

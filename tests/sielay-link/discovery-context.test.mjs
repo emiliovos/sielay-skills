@@ -10,12 +10,12 @@ const TAIL =
 
 test('the three frozen texts, word for word', () => {
   assert.equal(
-    discoveryContext({ address: 'emilio/vps-sielay/sielay-3' }),
-    `[sielay-link] Esta sesión está conectada a sielay-link y su dirección es emilio/vps-sielay/sielay-3. ${TAIL}`,
+    discoveryContext({ address: 'marina/srv-prueba/sielay-3' }),
+    `[sielay-link] Esta sesión está conectada a sielay-link y su dirección es marina/srv-prueba/sielay-3. ${TAIL}`,
   )
   assert.equal(
-    discoveryContext({ addressPrefix: 'emilio/vps-sielay' }),
-    `[sielay-link] Esta sesión está conectada a sielay-link y su dirección empieza con emilio/vps-sielay/ (se confirma en el primer contacto con el hub). ${TAIL}`,
+    discoveryContext({ addressPrefix: 'marina/srv-prueba' }),
+    `[sielay-link] Esta sesión está conectada a sielay-link y su dirección empieza con marina/srv-prueba/ (se confirma en el primer contacto con el hub). ${TAIL}`,
   )
   assert.equal(discoveryContext({}), `[sielay-link] Esta sesión está conectada a sielay-link. ${TAIL}`)
 })
@@ -53,10 +53,10 @@ test('discoveryFor: connected with neither the address nor its prefix gives the 
 })
 
 test('selfPrefixOf reads self.address_prefix; an old hub without self gives null', () => {
-  assert.equal(selfPrefixOf({ self: { address_prefix: 'emilio/vps-sielay' }, peers: [] }), 'emilio/vps-sielay')
+  assert.equal(selfPrefixOf({ self: { address_prefix: 'marina/srv-prueba' }, peers: [] }), 'marina/srv-prueba')
   assert.equal(selfPrefixOf({ peers: [] }), null)
   assert.equal(selfPrefixOf(null), null)
-  assert.equal(selfPrefixOf({ self: { address_prefix: 'emilio/vps/extra' } }), null)
+  assert.equal(selfPrefixOf({ self: { address_prefix: 'marina/vps/extra' } }), null)
 })
 
 test('ownAddress: status address, else prefix + session name, else null', async () => {

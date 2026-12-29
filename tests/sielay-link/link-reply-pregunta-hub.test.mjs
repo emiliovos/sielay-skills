@@ -6,7 +6,7 @@ import { HubError } from '../../plugins/sielay-link/mod/link-hub-client.js'
 // After a /clear or a restart, $.state is empty: the session no longer holds the conversation's peer
 // and link_reply asks the hub with conversation_id and no `to`.
 const CONV = 'e1a11b46-be8f-4d37-9df5-d2825ca18b9f'
-const PEER = 'emilio/vps/coordinador'
+const PEER = 'marina/vps/coordinador'
 const from = { name: 'api' }
 const ANSWER = { id: 'm', conversation_id: CONV, turn: 3, turns_left: 7, gate: 'auto', status: 'queued' }
 

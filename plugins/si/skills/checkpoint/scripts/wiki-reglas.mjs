@@ -3,8 +3,8 @@
 // disco ni la hora. Nunca bloquean: el checkpoint y la revisión semanal solo
 // reportan lo que encuentran.
 
-// Las siete claves que exigen las wikis de fdash y Tablero360; `sources` y
-// `related` se recomiendan, y `related` se revisa en ambos sentidos si está.
+// Las siete claves que se exigen en cada página; `sources` y `related` se
+// recomiendan, y `related` se revisa en ambos sentidos si está.
 export const CLAVES = ['title', 'category', 'last_reviewed', 'status', 'name', 'description', 'metadata.type'];
 export const ESPECIALES = new Set(['index.md', 'log.md', 'schema.md', 'readme.md', 'memory.md']);
 // Índices de una línea por página: cada renglón `- …` tiene tope de MAX_RENGLON.

@@ -50,12 +50,21 @@ function taparRenglon(r, desde) {
   return salida + r.slice(copiado);
 }
 
-export function taparCurl(t) {
+// Otra regla puede haberse comido el «curl»: «TOKEN=$(curl -s --user …)» llega como «TOKEN=[redactado] -s --user …». Si el
+// texto original traía curl, un renglón con algo tapado cuenta como de curl desde lo primero que haya: lo tapado o un curl.
+const TAPADO = /\[redactado\]/;
+export const traeCurl = (t) => CURL.test(String(t));
+
+export function taparCurl(t, original = t) {
+  const conCurl = traeCurl(original);
   const renglones = String(t).split('\n');
   let enCurl = false;
   for (let n = 0; n < renglones.length; n++) {
     const r = renglones[n];
-    const m = CURL.exec(r);
+    // Lo tapado cuenta solo si va antes del primer curl: «TOKEN=[redactado] -s --user … && curl …».
+    const c = CURL.exec(r);
+    const x = conCurl ? TAPADO.exec(r) : null;
+    const m = c && x ? (x.index < c.index ? x : c) : (c ?? x);
     if (m || enCurl) renglones[n] = taparRenglon(r, m && !enCurl ? m.index + m[0].length : 0);
     enCurl = m !== null || (enCurl && r.trim() !== '');
   }

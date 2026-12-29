@@ -95,7 +95,7 @@ function taparValores(t, clave, reemplazo, fin) {
 export function redactar(texto, largos = taparLargos) {
   let t = String(texto ?? '');
   for (const [re, por, fin] of REGLAS) t = fin ? taparValores(t, re, por, fin) : t.replace(re, por);
-  return largos(taparCurl(t));
+  return largos(taparCurl(t, texto ?? ''));
 }
 
 export function recortar(texto, max = 160) {

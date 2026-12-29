@@ -112,10 +112,10 @@ test('link_peers lists the hub answer with this session\'s own address from the 
 })
 
 test('link_peers before the first poll: the hub prefix plus the session name, and the prefix is kept', async () => {
-  const { d, prefixes } = deps({ client: { peers: async () => ({ self: { address_prefix: 'emilio/vps-sielay' }, peers: [] }) } })
+  const { d, prefixes } = deps({ client: { peers: async () => ({ self: { address_prefix: 'marina/srv-prueba' }, peers: [] }) } })
   const out = (await runLinkTool('link_peers', {}, d)).result
-  assert.equal(out.split('\n')[0], `tu_direccion: emilio/vps-sielay/${from.name}`)
-  assert.deepEqual(prefixes, ['emilio/vps-sielay'])
+  assert.equal(out.split('\n')[0], `tu_direccion: marina/srv-prueba/${from.name}`)
+  assert.deepEqual(prefixes, ['marina/srv-prueba'])
 })
 
 test('link_peers against an old hub without self: peers as before, own address only if polled', async () => {

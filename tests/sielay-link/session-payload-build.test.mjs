@@ -57,11 +57,11 @@ test('the screen confirms the mode in a poll, never in a send', async () => {
 })
 
 test('identity follows the project root, not the live cwd: a shell cd into another project keeps the name and hash', async () => {
-  const h = engine({ root: async () => '/home/ft' })
+  const h = engine({ root: async () => '/home/ana' })
   const { session } = await buildSessionPayload(h.$, h.rt)
   assert.equal(session.name, 'ft')
-  assert.equal(session.cwd_hash, await cwdHash('/home/ft'))
-  assert.equal(await sessionDir(h.$), '/home/ft')
+  assert.equal(session.cwd_hash, await cwdHash('/home/ana'))
+  assert.equal(await sessionDir(h.$), '/home/ana')
 })
 
 test('without root(), or when root() fails, the live cwd is the identity', async () => {
