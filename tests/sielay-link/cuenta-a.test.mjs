@@ -13,7 +13,8 @@ function deps({ answer = { address: ADDR, estado: 'cuenta_a', alerta_a: TO }, en
   const calls = { cuentaA: [], send: [], band: [], status: [] }
   const marks = new Map()
   const d = {
-    env: async name => env[name],
+    offSwitch: async () => env.SIELAY_LINK_CUENTA_A_OFF,
+    entrypoint: async () => env.CLAUDE_CODE_ENTRYPOINT,
     readLogin: async () => login,
     cuentaA: async body => {
       calls.cuentaA.push(body)

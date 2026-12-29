@@ -10,7 +10,6 @@ export const STATUS = /** @type {const} */ ({ plugin: 'sielay-link', key: 'statu
 export const PAIRING = /** @type {const} */ ({ plugin: 'sielay-link', key: 'pairing' })
 export const CONVERSATIONS = /** @type {const} */ ({ plugin: 'sielay-link', key: 'conversations' })
 export const NOTICE = /** @type {const} */ ({ plugin: 'sielay-link', key: 'notice' })
-export const CUENTA_A = /** @type {const} */ ({ plugin: 'sielay-link', key: 'cuentaA' })
 
 /** The pane's id. */
 export const PANE_ID = 'sielay-link'

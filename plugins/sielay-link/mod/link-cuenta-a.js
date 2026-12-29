@@ -11,7 +11,6 @@
 
 export const CUENTA_A_FIRST_MS = 60_000
 export const CUENTA_A_EVERY_MS = 30 * 60_000
-export const CUENTA_A_OFF_ENV = 'SIELAY_LINK_CUENTA_A_OFF'
 
 const ADDRESS = /^[a-z0-9][a-z0-9._-]{0,63}\/[a-z0-9][a-z0-9._-]{0,63}\/[a-z0-9][a-z0-9._~-]{0,63}$/
 
@@ -37,7 +36,8 @@ export const alertBody = (address, cwd) =>
 
 /**
  * @typedef {{
- *   env: (name: string) => Promise<string|undefined>,
+ *   offSwitch: () => Promise<string|undefined>,
+ *   entrypoint: () => Promise<string|undefined>,
  *   readLogin: () => Promise<{ orgId?: string, email?: string } | null>,
  *   cuentaA: (body: { session: Record<string, unknown>, account_key: string }) => Promise<any>,
  *   send: (body: Record<string, unknown>) => Promise<unknown>,
@@ -61,8 +61,8 @@ export async function checkCuentaA(deps) {
     await deps.setStatus(estado)
     return estado
   }
-  if ((await deps.env(CUENTA_A_OFF_ENV)) === '1') return done('apagado_local')
-  if ((await deps.env('CLAUDE_CODE_ENTRYPOINT')) !== 'cli') return done('no_terminal')
+  if ((await deps.offSwitch()) === '1') return done('apagado_local')
+  if ((await deps.entrypoint()) !== 'cli') return done('no_terminal')
   const key = await accountKey(await deps.readLogin())
   if (!key) return done('sin_login')
   const session = await deps.session()

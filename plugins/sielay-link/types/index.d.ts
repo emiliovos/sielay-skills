@@ -129,6 +129,8 @@ declare module 'claude-code' {
       notice: string | null
       selected: string | null
       build: LinkBuildState | null
+      /** The band line of the account-A check (link-cuenta-a.js), or null. */
+      cuentaA: string | null
     }
   }
 }

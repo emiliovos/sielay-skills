@@ -12,7 +12,7 @@
 import { sanitizeText, neutralizeBody } from './link-inbound-framing.js'
 import { decisionContext } from './link-runtime.js'
 import { shortId } from './link-strip-selection.js'
-import { CUENTA_A, PANE_ID } from './link-state-refs.js'
+import { PANE_ID } from './link-state-refs.js'
 import { BUILD_ENCARGO_STAGES, BUILD_STAGES } from './link-build-validate.js'
 
 // $.state references: literal plugin/key, declared in each file that uses them.
@@ -20,6 +20,7 @@ const STRIP = /** @type {const} */ ({ plugin: 'sielay-link', key: 'strip' })
 const NOTICE = /** @type {const} */ ({ plugin: 'sielay-link', key: 'notice' })
 const SELECTED = /** @type {const} */ ({ plugin: 'sielay-link', key: 'selected' })
 const BUILD = /** @type {const} */ ({ plugin: 'sielay-link', key: 'build' })
+const CUENTA_A = /** @type {const} */ ({ plugin: 'sielay-link', key: 'cuentaA' })
 
 /** @typedef {import('claude-code').EngineInterface} Engine */
 /** @typedef {import('./link-runtime.js').Runtime} Runtime */

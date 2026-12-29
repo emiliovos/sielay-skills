@@ -11,7 +11,7 @@ import { createPollLoop } from './link-poll-loop.js'
 import { parseQuietRule } from './link-quiet-hold.js'
 import { createPairingFlow } from './link-pairing.js'
 import { buildSessionPayload, readMode } from './link-session-payload.js'
-import { CUENTA_A, PANE_ID } from './link-state-refs.js'
+import { PANE_ID } from './link-state-refs.js'
 import { CUENTA_A_EVERY_MS, CUENTA_A_FIRST_MS, checkCuentaA } from './link-cuenta-a.js'
 import { afterPoll } from './link-build-hooks.js'
 import { restoreModeCarry } from './link-mode-carry.js'
@@ -24,6 +24,7 @@ const PAIRING = /** @type {const} */ ({ plugin: 'sielay-link', key: 'pairing' })
 const CONVERSATIONS = /** @type {const} */ ({ plugin: 'sielay-link', key: 'conversations' })
 const NOTICE = /** @type {const} */ ({ plugin: 'sielay-link', key: 'notice' })
 const THREADS = /** @type {const} */ ({ plugin: 'sielay-link', key: 'threads' })
+const CUENTA_A = /** @type {const} */ ({ plugin: 'sielay-link', key: 'cuentaA' })
 
 export const CLIENT_VERSION = '1.6.0'
 
@@ -308,7 +309,8 @@ function scheduleCuentaA($, rt, ms) {
       const adapter = rt.adapter
       if (client && adapter) {
         await checkCuentaA({
-          env: name => $.env.get(name),
+          offSwitch: () => $.env.get('SIELAY_LINK_CUENTA_A_OFF'),
+          entrypoint: () => $.env.get('CLAUDE_CODE_ENTRYPOINT'),
           readLogin: () => adapter.claudeLogin(),
           cuentaA: body => client.cuentaA(body),
           send: body => client.send(body),
