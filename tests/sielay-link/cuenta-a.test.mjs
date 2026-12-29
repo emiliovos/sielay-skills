@@ -1,7 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
-import { accountKey, alertBody, bandLine, checkCuentaA } from '../../plugins/sielay-link/mod/link-cuenta-a.js'
+import { CUENTA_A_REALERT_MS, accountKey, alertBody, bandLine, checkCuentaA } from '../../plugins/sielay-link/mod/link-cuenta-a.js'
+import { sessionDir } from '../../plugins/sielay-link/mod/link-session-payload.js'
 import { createDeliveryAdapter } from '../../plugins/sielay-link/mod/link-delivery-adapter.js'
 
 const LOGIN = { orgId: 'org-synthetic-1', email: 'Persona@Example.test' }
@@ -12,6 +13,7 @@ const TO = 'emilio/vps-sielay/coordinador'
 function deps({ answer = { address: ADDR, estado: 'cuenta_a', alerta_a: TO }, env = { CLAUDE_CODE_ENTRYPOINT: 'cli' }, login = LOGIN, cwd = '/home/x/repo' } = {}) {
   const calls = { cuentaA: [], send: [], band: [], status: [] }
   const marks = new Map()
+  const clock = { ms: 1_000_000 }
   const d = {
     offSwitch: async () => env.SIELAY_LINK_CUENTA_A_OFF,
     entrypoint: async () => env.CLAUDE_CODE_ENTRYPOINT,
@@ -28,8 +30,9 @@ function deps({ answer = { address: ADDR, estado: 'cuenta_a', alerta_a: TO }, en
     setStatus: async estado => void calls.status.push(estado),
     alerted: { get: async a => marks.get(a), set: async (a, m) => void marks.set(a, m) },
     newId: () => 'id-1',
+    now: () => clock.ms,
   }
-  return { d, calls }
+  return { d, calls, clock }
 }
 
 test('accountKey es la huella del hub: sha256(orgId\\nemail en minúsculas), 32 hex', async () => {
@@ -63,6 +66,32 @@ test('si cambia la carpeta, vuelve a avisar', async () => {
   first.d.cwd = async () => '/home/x/otra'
   assert.equal(await checkCuentaA(first.d), 'alertada')
   assert.equal(first.calls.send.length, 2)
+})
+
+test('un cd del shell no repite la ALERTA: la carpeta es la del proyecto (root), no la viva', async () => {
+  const shell = { dir: '/home/x/repo' }
+  const $ = { session: { root: async () => '/home/x/repo', cwd: async () => shell.dir } }
+  const { d, calls } = deps()
+  d.cwd = () => sessionDir($)
+  assert.equal(await checkCuentaA(d), 'alertada')
+  shell.dir = '/home/x/repo/scripts'
+  assert.equal(await checkCuentaA(d), 'cuenta_a')
+  assert.equal(calls.send.length, 1)
+})
+
+test('sigue en la A sin pausa: no repite; tras más de un día sin verla, vuelve a avisar', async () => {
+  const { d, calls, clock } = deps()
+  await checkCuentaA(d)
+  // Cada vuelta en la A renueva la hora: días seguidos de vueltas no repiten.
+  for (let i = 0; i < 60; i++) {
+    clock.ms += 30 * 60_000
+    assert.equal(await checkCuentaA(d), 'cuenta_a')
+  }
+  assert.equal(calls.send.length, 1)
+  // Una recaída: la sesión pasó a otra cuenta y vuelve a la A días después.
+  clock.ms += CUENTA_A_REALERT_MS + 1
+  assert.equal(await checkCuentaA(d), 'alertada')
+  assert.equal(calls.send.length, 2)
 })
 
 test('otra cuenta, sin cuenta A, exceptuada o apagado: sin línea y sin ALERTA, con el estado visible', async () => {

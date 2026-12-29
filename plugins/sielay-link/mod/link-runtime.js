@@ -10,7 +10,7 @@ import { createThreads, recordInbound } from './link-threads.js'
 import { createPollLoop } from './link-poll-loop.js'
 import { parseQuietRule } from './link-quiet-hold.js'
 import { createPairingFlow } from './link-pairing.js'
-import { buildSessionPayload, readMode } from './link-session-payload.js'
+import { buildSessionPayload, readMode, sessionDir } from './link-session-payload.js'
 import { PANE_ID } from './link-state-refs.js'
 import { CUENTA_A_EVERY_MS, CUENTA_A_FIRST_MS, checkCuentaA } from './link-cuenta-a.js'
 import { afterPoll } from './link-build-hooks.js'
@@ -315,11 +315,13 @@ function scheduleCuentaA($, rt, ms) {
           cuentaA: body => client.cuentaA(body),
           send: body => client.send(body),
           session: () => sessionPayload($, rt),
-          cwd: () => $.session.cwd(),
+          // La carpeta del proyecto, no la viva del shell: un `cd` no debe repetir la ALERTA.
+          cwd: () => sessionDir($),
           setBand: async line => void (await $.state.set(CUENTA_A, line)),
           setStatus: estado => patchStatus($, { cuentaA: estado }),
           alerted: { get: address => $.store.get(`cuentaA.alerted.${address}`), set: (address, mark) => $.store.set(`cuentaA.alerted.${address}`, mark) },
           newId: () => crypto.randomUUID(),
+          now: () => $.clock.now(),
         })
       }
     } catch (err) {

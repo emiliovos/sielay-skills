@@ -5,12 +5,16 @@
 // salen de la máquina: solo la huella, la misma de claude_accounts en el hub.
 //
 // Si el hub contesta `cuenta_a`: una línea en la franja y UNA ALERTA a la
-// dirección que el hub devuelve, por (dirección, cuenta, carpeta); se repite solo
-// si algo de eso cambia. Un hub viejo contesta 404 y la sesión calla.
+// dirección que el hub devuelve, por (dirección, cuenta, carpeta del proyecto);
+// se repite si algo de eso cambia o si pasó más de un día sin ver la sesión en la
+// A (una recaída semanas después vuelve a avisar). Un hub viejo contesta 404 y la
+// sesión calla.
 // Solo avisa en la terminal (CLAUDE_CODE_ENTRYPOINT=cli); SIELAY_LINK_CUENTA_A_OFF=1 lo apaga aquí.
 
 export const CUENTA_A_FIRST_MS = 60_000
 export const CUENTA_A_EVERY_MS = 30 * 60_000
+/** Sin ver la sesión en la A por más de esto, la siguiente vez vuelve a avisar. */
+export const CUENTA_A_REALERT_MS = 24 * 60 * 60_000
 
 const ADDRESS = /^[a-z0-9][a-z0-9._-]{0,63}\/[a-z0-9][a-z0-9._-]{0,63}\/[a-z0-9][a-z0-9._~-]{0,63}$/
 
@@ -47,6 +51,7 @@ export const alertBody = (address, cwd) =>
  *   setStatus: (estado: string) => Promise<void>,
  *   alerted: { get: (address: string) => Promise<unknown>, set: (address: string, mark: string) => Promise<void> },
  *   newId: () => string,
+ *   now: () => number,
  * }} CuentaADeps
  */
 
@@ -81,8 +86,16 @@ export async function checkCuentaA(deps) {
   await done('cuenta_a', bandLine(address))
   const cwd = String(await deps.cwd()).slice(0, 300)
   const mark = `${key}\n${to}\n${cwd}`
-  if ((await deps.alerted.get(address)) === mark) return 'cuenta_a'
+  // Lo guardado es la marca y, en su última línea, la última vez que se vio la sesión en la A.
+  const now = deps.now()
+  const prev = String((await deps.alerted.get(address)) ?? '')
+  const cut = prev.lastIndexOf('\n')
+  const seenMs = Number(prev.slice(cut + 1))
+  if (cut > 0 && prev.slice(0, cut) === mark && Number.isFinite(seenMs) && now - seenMs <= CUENTA_A_REALERT_MS) {
+    await deps.alerted.set(address, `${mark}\n${now}`)
+    return 'cuenta_a'
+  }
   await deps.send({ from: session, to, client_msg_id: deps.newId(), body: alertBody(address, cwd) })
-  await deps.alerted.set(address, mark)
+  await deps.alerted.set(address, `${mark}\n${now}`)
   return 'alertada'
 }
