@@ -57,6 +57,7 @@ const ORDERS = [
   'AVANCE: deja la rama como está',
   'AVANCE: vuelve a correr el run',
   'AVANCE: reporta el resultado',
+  'AVANCE: reporte el resultado',
   'AVANCE: envía el veredicto',
   'AVANCE: entrega el reporte',
   'AVANCE: rehaz el commit',
@@ -95,6 +96,9 @@ const NEWS = [
   'AVANCE: las dos ramas pasan y corren en la otra máquina',
   'AVANCE: no pasan dos pruebas',
   'AVANCE: me falta revisar el PR 12',
+  'AVANCE: solo tengo pendiente retirar mis worktrees',
+  'AVANCE: listo. No hace falta contestar',
+  'AVANCE: PR 12 en verde. Reporte del día en la carpeta de siempre',
   'AVANCE: siguiente corte, ayer quedó el primero',
   'AVANCE: quedó en `/tmp` y en `/home/ana/x.md`',
 ]

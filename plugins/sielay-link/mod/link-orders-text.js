@@ -27,15 +27,15 @@ const QUOTED_SLASH = /^\/(?!(?:bin|dev|etc|home|lib|mnt|opt|proc|root|run|srv|sy
 
 /** Imperatives for «tú» that open a request, without accents. */
 const TU = 'corre|ejecuta|revisa|haz|manda|responde|contesta|abre|cierra|empuja|rebasa|encola|mergea|despliega|reinicia|deten|usa|lee|mira|checa|verifica|pon|quita|borra|agrega|avisa|pregunta|retoma|toma|pasa|instala|actualiza|enciende|apaga|activa|confirma|dime|dame|arregla|corrige|limpia|sube|baja|cancela|libera|cambia|crea|escribe|prepara|aplica|lanza|arranca|deja|reporta|envia|rehaz|busca|anota|mueve'
-/** The same for «usted»; with -n, for «ustedes». «Rebase», «cierre» and «arranque» are nouns more often. */
-const USTED = 'corra|ejecute|revise|haga|mande|responda|conteste|abra|empuje|encole|mergee|despliegue|reinicie|detenga|use|lea|mire|cheque|verifique|ponga|quite|borre|agregue|avise|pregunte|retome|tome|pase|instale|actualice|encienda|apague|active|confirme|diga|arregle|corrija|limpie|suba|baje|cancele|libere|cambie|cree|escriba|prepare|aplique|lance|deje|reporte|envie|entregue|rehaga|busque|anote|copie|mueva|pruebe'
+/** The same for «usted»; with -n, for «ustedes». «Rebase», «cierre», «reporte» and «arranque» are nouns more often. */
+const USTED = 'corra|ejecute|revise|haga|mande|responda|conteste|abra|empuje|encole|mergee|despliegue|reinicie|detenga|use|lea|mire|cheque|verifique|ponga|quite|borre|agregue|avise|pregunte|retome|tome|pase|instale|actualice|encienda|apague|active|confirme|diga|arregle|corrija|limpie|suba|baje|cancele|libere|cambie|cree|escriba|prepare|aplique|lance|deje|envie|entregue|rehaga|busque|anote|copie|mueva|pruebe'
 /** Verbs that are also a noun or tell a state («prueba nueva», «sigue en borrador», «espera su CI»): what follows decides. */
-const WITH_NEXT = '(?:sigue|siga|continua|continue) (?:con|por|desde)|(?:espera|espere) (?:a|mi)|esperame|vuelv[ae]n? a|prueba (?:con|el|la|los|las)|(?:copia|entrega|arranque) (?:el|la|los|las)'
+const WITH_NEXT = '(?:sigue|siga|continua|continue) (?:con|por|desde)|(?:espera|espere) (?:a|mi)|esperame|vuelv[ae]n? a|prueba (?:con|el|la|los|las)|(?:copia|entrega|arranque|reporte) (?:el|la|los|las)|reporten'
 const PRONOUN = '(?:me|te|se|le|les|nos)?(?:lo|la|los|las)?'
 const INSTRUCTION = new RegExp(`^(?:por favor|favor de|puedes|debes|tienes que|hay que|necesito que|(?:te|les) pido que|(?:${TU}|(?:${USTED})n?|${WITH_NEXT}|(?:prueba|copia|entrega)(?=l[oa]))${PRONOUN}|no (?:me |te |se |le |lo |la |les |los |las )?(?:(?:${USTED})n|(?!antes\\b|despues\\b|mas\\b|menos\\b|tres\\b|seis\\b|tienes\\b)[a-z]{2,}(?:as|es)))(?![a-z0-9])`)
 
-/** «Siguiente: correr…», «te toca revisar…»: what is left to do, in the infinitive. «Me falta…» is the sender's own. */
-const LEFT_TO_DO = /(?<![a-z0-9])(?<!\b(?:me|nos|no) )(?:siguientes?|pendientes?|falta|te toca)[*_]*:?[*_]*\s+(?!(?:ayer|lugar|primer|tercer|cualquier)\b)[a-z]+[aei]r(?:me|te|se|le|les|nos)?(?:lo|la|los|las)?(?![a-z0-9])/
+/** «Siguiente: correr…», «te toca revisar…»: what is left to do, in the infinitive. «Me falta…» and «tengo pendiente…» are the sender's own. */
+const LEFT_TO_DO = /(?<![a-z0-9])(?<!\b(?:me|nos|no|no hace|tengo|tenemos) )(?:siguientes?|pendientes?|falta|te toca)[*_:]{0,6}\s{1,3}(?!(?:ayer|lugar|primer|tercer|cualquier)\b)[a-z]+[aei]r(?:me|te|se|le|les|nos)?(?:lo|la|los|las)?(?![a-z0-9])/
 
 const PAST = /^\p{L}+[éó](?!\p{L})/u
 
@@ -49,7 +49,7 @@ const OPENER = /^(?:(?:ahora|luego|ya(?! retoma desde su\b)|después|despues|cua
 const plain = s => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
 
 /** Where an instruction can start inside a line: after «: » (also «:** »), a full stop, a semicolon, a comma, «·» or «y». */
-const PIECES = /[:.;,][*_]*\s+|\s+(?:·|y)\s+/
+const PIECES = /[:.;,][*_]*\s+|\s(?:·|y)\s+/
 
 /** @param {string} piece @returns {boolean} */
 function orders(piece) {
