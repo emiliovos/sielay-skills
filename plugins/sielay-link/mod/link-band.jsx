@@ -12,7 +12,7 @@
 import { sanitizeText, neutralizeBody } from './link-inbound-framing.js'
 import { decisionContext } from './link-runtime.js'
 import { shortId } from './link-strip-selection.js'
-import { PANE_ID } from './link-state-refs.js'
+import { CUENTA_A, PANE_ID } from './link-state-refs.js'
 import { BUILD_ENCARGO_STAGES, BUILD_STAGES } from './link-build-validate.js'
 
 // $.state references: literal plugin/key, declared in each file that uses them.
@@ -91,13 +91,14 @@ export function buildLine(build) {
  */
 export async function renderBand($, e, rt) {
   if (e.props.hasSurvey) return null
-  const [{ value: strip = [] }, { value: notice = null }, { value: build = null }] = await Promise.all([
+  const [{ value: strip = [] }, { value: notice = null }, { value: build = null }, { value: cuentaA = null }] = await Promise.all([
     $.state.get(STRIP),
     $.state.get(NOTICE),
     $.state.get(BUILD),
+    $.state.get(CUENTA_A),
   ])
   const progress = buildLine(build)
-  if (strip.length === 0 && !notice && !progress) return null
+  if (strip.length === 0 && !notice && !progress && !cuentaA) return null
   const { Box, Text, Button } = $.ui.resolve(e)
   const first = strip[0]
   const width = Math.max(20, (e.props.bodyColumns || 80) - 4)
@@ -105,6 +106,7 @@ export async function renderBand($, e, rt) {
   return (
     <Box flexDirection="column">
       {notice ? <Text color="red">{oneLine(notice, width)}</Text> : null}
+      {cuentaA ? <Text color="yellow">{oneLine(cuentaA, width)}</Text> : null}
       {progress ? <Text dimColor>{oneLine(progress, width)}</Text> : null}
       {first ? (
         <Box flexDirection="column">
