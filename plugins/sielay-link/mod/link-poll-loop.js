@@ -19,6 +19,10 @@
 // restart still hands its messages over (their acks ride the next poll), but
 // what it says about the hub (status, session, a 401) belongs to the old
 // token and is dropped.
+//
+// Acks ride the next poll. `quiet_held` goes only while the last answer listed
+// it in `ack_outcomes`: an older hub answers 400 to the whole poll over an
+// unknown outcome.
 
 export const WAIT_S = 25
 export const MAX_DELAY_MS = 60_000
@@ -28,6 +32,20 @@ export const OFF_RECHECK_MS = 5_000
 export const MIN_EMPTY_POLL_MS = 1_000
 /** How soon a tick that found another one running tries again. */
 export const BUSY_RETRY_MS = 250
+
+/**
+ * The acks as they may go out now: a release (`injected`) replaces a `quiet_held`
+ * of the same id still waiting here, and without the hub's support every
+ * `quiet_held` goes as `injected`.
+ * @param {import('./link-inbound-handler.js').Ack[]} acks @param {boolean} quietAck
+ * @returns {import('./link-inbound-handler.js').Ack[]}
+ */
+export function settleAcks(acks, quietAck) {
+  const injected = new Set(acks.filter(a => a.outcome === 'injected').map(a => a.id))
+  return acks
+    .filter(a => a.outcome !== 'quiet_held' || !injected.has(a.id))
+    .map(a => (a.outcome === 'quiet_held' && !quietAck ? { id: a.id, outcome: 'injected' } : a))
+}
 
 /**
  * @typedef {'starting'|'online'|'off'|'unpaired'|'paused'|'unauthorized'|'backoff'} LoopStatus
@@ -40,7 +58,7 @@ export const BUSY_RETRY_MS = 250
  *   schedule: (ms: number, fn: () => void) => void,
  *   getClient: () => ({ poll: (body: object) => Promise<any> } | null),
  *   buildSession: () => Promise<{ instance_id: string } & Record<string, unknown>>,
- *   handler: { handlePoll: (instanceId: string, data: any) => Promise<Ack[]> },
+ *   handler: { handlePoll: (instanceId: string, data: any) => Promise<Ack[]>, takeReleased?: () => Ack[] },
  *   isOff: () => Promise<boolean>,
  *   onUnauthorized?: () => Promise<boolean>,
  *   onStatus?: (status: LoopStatus, detail: string|undefined, code: LoopCode) => Promise<void> | void,
@@ -53,6 +71,8 @@ export const BUSY_RETRY_MS = 250
 export function createPollLoop({ schedule, getClient, buildSession, handler, isOff, onUnauthorized = async () => false, onStatus = () => {}, onSession = () => {}, onPolled = () => {}, now = () => Date.now(), clientInfo = async () => null }) {
   /** @type {Ack[]} */
   let pendingAcks = []
+  /** Whether the last answer listed `quiet_held` among its `ack_outcomes`. */
+  let quietAck = false
   let failures = 0
   let stopped = true
   let running = false
@@ -90,7 +110,7 @@ export function createPollLoop({ schedule, getClient, buildSession, handler, isO
       }
       const session = await buildSession()
       const info = await clientInfo()
-      const ack = pendingAcks
+      const ack = settleAcks([...pendingAcks, ...(handler.takeReleased?.() ?? [])], quietAck)
       pendingAcks = []
       /** @type {any} */
       let data
@@ -100,13 +120,16 @@ export function createPollLoop({ schedule, getClient, buildSession, handler, isO
         data = await client.poll({ session, ...(ack.length ? { ack } : {}), ...(info ? { client: info } : {}), wait_s: WAIT_S })
       } catch (err) {
         pendingAcks = [...ack, ...pendingAcks]
+        // A hub rolled back refuses the poll before it can say it lost the support: the retry goes without it.
+        if (/** @type {{ status?: number } | null} */ (err)?.status === 400 && ack.some(a => a.outcome === 'quiet_held')) quietAck = false
         throw err
       } finally {
         inFlightSince = null
       }
       failures = 0
+      quietAck = Array.isArray(data?.ack_outcomes) && data.ack_outcomes.includes('quiet_held')
       if (data?.session && current()) await onSession(data.session)
-      pendingAcks.push(...(await handler.handlePoll(session.instance_id, data ?? {})))
+      pendingAcks.push(...(await handler.handlePoll(session.instance_id, data ?? {})), ...(handler.takeReleased?.() ?? []))
       try {
         await onPolled(session)
       } catch {

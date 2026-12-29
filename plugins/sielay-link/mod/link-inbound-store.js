@@ -5,30 +5,40 @@
 // - `accepted.<instance_id>`: accepted messages whose delivery has not landed
 //   yet, retried on every poll;
 // - `held.<instance_id>`: quiet messages waiting for the next turn, oldest
-//   first, already acked to the hub (its lease allows too few retries to wait on).
+//   first, already acked to the hub (its lease allows too few retries to wait on);
+//   `quiet: true` marks one acked `quiet_held`, whose release is acked again.
 // No token is ever stored here. Pure (the store is injected).
 
 export const SEEN_MAX = 500
 
 /**
  * @typedef {import('./link-inbound-framing.js').Delivery} Delivery
- * @typedef {{ delivery: Delivery, at: number }} HeldMessage
+ * @typedef {{ delivery: Delivery, at: number, quiet?: boolean }} HeldMessage
+ * @typedef {'injected'|'shown'|'quiet_held'} Outcome
  * @typedef {{ get: (key: string) => Promise<unknown>, set: (key: string, value: unknown) => Promise<void> }} StoreLike
  */
 
 /** @param {StoreLike} store */
 export function createInboundStore(store) {
-  /** @param {string} instanceId @returns {Promise<Array<[string, 'injected'|'shown']>>} */
+  /** @param {string} instanceId @returns {Promise<Array<[string, Outcome]>>} */
   async function readSeen(instanceId) {
     const v = await store.get(`seen.${instanceId}`)
     return Array.isArray(v) ? v.filter(e => Array.isArray(e) && typeof e[0] === 'string') : []
   }
 
-  /** @param {string} instanceId @param {string} id @param {'injected'|'shown'} outcome */
-  async function remember(instanceId, id, outcome) {
-    const seen = (await readSeen(instanceId)).filter(([sid]) => sid !== id)
-    seen.push([id, outcome])
-    await store.set(`seen.${instanceId}`, seen.slice(-SEEN_MAX))
+  /** A turn start releasing held messages writes marks while a poll does: one at a time, so neither loses the other's. */
+  /** @type {Promise<unknown>} */
+  let marking = Promise.resolve()
+
+  /** @param {string} instanceId @param {string} id @param {Outcome} outcome */
+  function remember(instanceId, id, outcome) {
+    const run = marking.then(async () => {
+      const seen = (await readSeen(instanceId)).filter(([sid]) => sid !== id)
+      seen.push([id, outcome])
+      await store.set(`seen.${instanceId}`, seen.slice(-SEEN_MAX))
+    })
+    marking = run.catch(() => {})
+    return run
   }
 
   /**
