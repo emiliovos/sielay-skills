@@ -9,8 +9,8 @@
 // message as gate=accepted (below). The model has no tool to decide or release anything.
 //
 // One more case runs: run=1 with gate=accepted. The hub sends that only for a
-// message a person already decided: released on the dashboard, or accepted in
-// this terminal and whose `injected` ack never arrived (the lease expired). It
+// message a person already decided: released or accepted on the dashboard, or accepted
+// in this terminal and whose `injected` ack never arrived (the lease expired). It
 // keeps redelivering it until the ack arrives. It is injected as-is, in any
 // mode; the dedupe by id keeps it from running twice.
 
