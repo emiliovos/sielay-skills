@@ -13,6 +13,12 @@ const RENGLON_JSON = /[ \t]*(?:\\*["']|[{}[\],\r\n]|-?\d[\d.eE+-]*[ \t]*(?:[,}\]
 // Donde empieza otra parte de un reporte: un punto de lista, un título, una cita o un bloque de código.
 const PUNTO = '(?:[-*+>]|#+|\\d{1,3}[.)])[ \\t]|```';
 const PUNTO_AQUI = new RegExp(PUNTO, 'y');
+// El renglón que sigue a «password:», si lleva algo que no es otro punto del reporte.
+const SIGUIENTE = new RegExp(`\\r?\\n[ \\t]*(?!\\s|${PUNTO})`, 'y');
+// Una sola palabra en su renglón. Una frase, otra clave («name:») o una raya no son el valor.
+const PALABRA_SOLA = /(?=\S*[A-Za-z0-9])(?!\S*:(?:\s|$)|(?:null|true|false)[,;]?(?:\s|$))\S+(?=[ \t\r]*(?:\n|$))/y;
+// «password: |», el valor de YAML que va en los renglones de abajo.
+const BLOQUE_YAML = /[|>][+-]?\d?[+-]?[ \t]*(?:#[^\n]*)?\r?\n/y;
 // Entre dos palabras de una cabecera. Cruza de renglón, pero no se lleva el punto que sigue en un reporte.
 export const SALTO = `\\s+(?!\\s|${PUNTO})`;
 const SALTO_AQUI = new RegExp(SALTO, 'y');
@@ -175,6 +181,19 @@ function finPegado(t, desde, lim) {
   return j;
 }
 
+// Un valor en el renglón que sigue a su clave: una cadena o una sola palabra.
+function finTrasSalto(t, i) {
+  const j = hasta(SIGUIENTE, t, i);
+  if (j === i) return i;
+  const q = trasBarras(t, j);
+  if (esComilla(t[q])) {
+    const c = cierre(t, q + 1, t[q], q - j);
+    return c < 0 ? finRenglon(t, j) : c + 1;
+  }
+  const fin = hasta(PALABRA_SOLA, t, j);
+  return fin > j ? fin : i;
+}
+
 // Un valor en la línea de comandos.
 export const finShell = (t, i, lim, bloques) => finPegado(t, finCerrado(t, i, lim, bloques), lim);
 
@@ -190,12 +209,64 @@ export function finConEspacios(t, i, lim, bloques) {
 
 // «password: x», también en un objeto: {token: 'x', pr: 1} conserva lo que sigue a la coma.
 export function finTrasDosPuntos(t, i, lim, bloques) {
+  if (cumple(BLOQUE_YAML, t, i)) return finPorSangria(t, i);
+  const abajo = finTrasSalto(t, i);
+  if (abajo > i) return abajo;
   const fin = finCerrado(t, i, lim, bloques);
   return fin > i && ',}]'.includes(t[fin] ?? ' ') ? fin : finPegado(t, fin, lim);
 }
 
+// Lo que sigue a una coma en un renglón de Set-Cookie (como las junta fetch) o a un «;» con espacio antes: otra cookie, también
+// vacía («old=; Max-Age=0, sid=x»). Una palabra sin «=» ya es prosa.
+const OTRA_COOKIE = /[ \t]*(?=["']?[^\s=;,:"'\\]{1,128}=)/y;
+const SEPARADOR = /[ \t]+[;,]/y;
+// La fecha de Expires lleva una coma propia («Expires=Wed, 21 Oct 2015 07:28:00 GMT»): llega hasta el siguiente «;» o «,».
+// Anclada al principio de la pareja para no probar desde cada «expires=» pegado.
+const EXPIRES = /(?:^|;)expires=[^\s;,]*,$/i;
+// Una pareja que acaba en «=», «:» o en el esquema («token=Bearer») tiene el valor después de un espacio.
+const VALOR_APARTE = /(?:[=:]|\b(?:bearer|basic))$/i;
+const ANTES_DEL_VALOR = /[ \t]+(?=\S)/y;
+const RESTO_FECHA = /[^;,\n]*/y;
+
+// «Cookie: a=x; b=y»: todas las parejas, no solo la primera. En «Set-Cookie: a=x; Path=/, b=y» también la segunda cookie.
+export function finCookie(t, i, lim, bloques) {
+  if (esComilla(t[trasBarras(t, i)])) return finTrasDosPuntos(t, i, lim, bloques);
+  let desde = i;
+  let ultima = i;
+  let fin = finPegado(t, i, lim);
+  while (fin < lim && fin > desde) {
+    if (EXPIRES.test(t.slice(desde, fin))) {
+      const f = Math.min(hasta(RESTO_FECHA, t, fin), lim);
+      if (f >= lim || !';,'.includes(t[f] ?? '\n')) return f;
+      fin = f + 1;
+    }
+    if (!';,'.includes(t[fin - 1])) {
+      if (!cumple(SEPARADOR, t, fin) || !cumple(OTRA_COOKIE, t, SEPARADOR.lastIndex)) break;
+      fin = SEPARADOR.lastIndex;
+    }
+    if (t[fin - 1] === ';') desde = hasta(SANGRIA, t, fin);
+    else if (cumple(OTRA_COOKIE, t, fin)) desde = OTRA_COOKIE.lastIndex;
+    else break;
+    if (desde >= lim) break;
+    const sigue = finPegado(t, desde, lim);
+    if (sigue <= desde) break;
+    ultima = desde;
+    fin = sigue;
+  }
+  if (fin < lim && VALOR_APARTE.test(t.slice(ultima, fin)) && cumple(ANTES_DEL_VALOR, t, fin)) {
+    // No se sabe hasta dónde llega ese valor («sid=a== -u ana:x»): se tapa hasta el final del renglón.
+    let salto = t.indexOf('\n', fin);
+    if (salto < 0) salto = t.length;
+    else if (t[salto - 1] === '\r') salto--;
+    return Math.min(salto, Math.max(lim, fin));
+  }
+  return fin;
+}
+
 // El valor de una clave entre comillas: el resto del JSON se conserva, salvo que tras el valor no siga un JSON.
 export function finEnJson(t, i, lim, bloques) {
+  const abajo = finTrasSalto(t, i);
+  if (abajo > i) return abajo;
   const fin = finCerrado(t, i, lim, bloques);
   if (fin === i) return Math.min(hasta(SUELTO_EN_JSON, t, i), lim);
   return fin >= lim || cumple(TRAS_CERRAR, t, fin) ? fin : finRenglon(t, fin);

@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { redactar } from './redactar.mjs';
+import { LARGO, redactar } from './redactar.mjs';
 
 const USO = 'uso: reporte.mjs --terminal <nombre> [--build <build_id>] [--descriptor <CLAUDE.md>] [--ahora <ISO>] < cuerpo.md';
 export const RUTA_POR_DEFECTO = '~/handoffs/reportes/{AAMMDD}-{terminal}.md';
@@ -81,24 +81,32 @@ export function rutaDelReporte(plantilla, { dia, terminal, home }) {
   return abs;
 }
 
-// Un slug legible (build_id, rama: tramos en minúsculas que empiezan con letra,
+// Un nombre legible (build_id, rama: tramos en minúsculas que empiezan con letra,
 // o solo dígitos, de hasta 16, unidos por - _ . /) no es un token aunque mida
-// 32 o más; la regla genérica de redactar lo borraría. Nunca se guarda como
-// slug lo que lleva mayúsculas o tramos como 123e4567 (base64, UUID), lo que es
-// todo hexadecimal, ni lo que trae un prefijo de token conocido en algún tramo.
+// 32 o más. Solo se exceptúa de la regla de textos largos: las reglas de clave
+// ya vieron el texto completo, así que «una.clave.larga.password=x» pierde su
+// valor. Nunca es nombre lo que lleva mayúsculas o tramos como 123e4567 (base64,
+// UUID), lo que es todo hexadecimal, lo que trae un prefijo de token conocido ni
+// una palabra de secreto con letras y dígitos intercalados después (token_a1b2c3).
 // Hueco aceptado: una frase larga solo en minúsculas con guiones no se redacta.
 const TRAMO = '(?:[a-z][a-z0-9]{0,15}|[0-9]{1,16})';
-const SLUG = new RegExp(`(?<![A-Za-z0-9_-])${TRAMO}(?:[-_./]${TRAMO})+(?![A-Za-z0-9_-])`, 'g');
+const SLUG = `(?<![A-Za-z0-9_-])${TRAMO}(?:[-_./]${TRAMO})+(?![A-Za-z0-9_-])`;
+const SLUG_O_LARGO = new RegExp(`${SLUG}|${LARGO.source}`, 'g');
+const ES_SLUG = new RegExp(`^${SLUG}$`);
 const PREFIJO_TOKEN = /(?:^|[-_./])(?:gh[pousr]_|github_pat|sk-|xox[abpr]-)/;
 const TODO_HEX = /^[0-9a-f]+(?:[-_./][0-9a-f]+)*$/;
+const PALABRA_SECRETA = /(?:token|secret|passw(?:or)?d|pass(?:phrase)?|contrasena|credential|pwd|key|clave)s?$/;
+const INTERCALADO = /^(?=[a-z0-9]{6})[a-z]+\d+[a-z]/;
+
+function esNombre(s) {
+  if (!ES_SLUG.test(s) || PREFIJO_TOKEN.test(s) || TODO_HEX.test(s)) return false;
+  const tramos = s.split(/[-_./]/);
+  const palabra = tramos.findIndex((x) => PALABRA_SECRETA.test(x));
+  return palabra < 0 || !tramos.slice(palabra + 1).some((x) => INTERCALADO.test(x));
+}
+
 export function redactarReporte(texto) {
-  const guardados = [];
-  const t = String(texto ?? '').replace(SLUG, (s) => {
-    if (s.length < 32 || PREFIJO_TOKEN.test(s) || TODO_HEX.test(s)) return s;
-    guardados.push(s);
-    return `\u0000${guardados.length - 1}\u0000`;
-  });
-  return redactar(t).replace(/\u0000(\d+)\u0000/g, (_, i) => guardados[Number(i)]);
+  return redactar(texto, (t) => t.replace(SLUG_O_LARGO, (s) => (esNombre(s) ? s : s.replace(LARGO, '[redactado]'))));
 }
 
 export function armarBloque(cuerpo, { ahoraMs, zona, build }) {
