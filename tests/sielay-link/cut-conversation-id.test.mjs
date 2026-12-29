@@ -2,9 +2,9 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { completeConversation, runLinkTool } from '../../plugins/sielay-link/mod/link-tools.js'
 
-const CONV = 'e1a11b46-be8f-4d37-9df5-d2825ca18b9f'
-const TWIN = 'e1a11b46-574e-48ba-82e6-224794a810f2'
-const CUT = 'e1a11b46'
+const CONV = 'e1b2c3d4-1111-4222-8333-444455556666'
+const TWIN = 'e1b2c3d4-7777-4888-9999-aaaabbbbcccc'
+const CUT = 'e1b2c3d4'
 const PEER = 'ana/box/api'
 const OTHER = 'ana/box/web'
 

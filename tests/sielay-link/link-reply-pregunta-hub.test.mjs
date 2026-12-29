@@ -5,7 +5,7 @@ import { HubError } from '../../plugins/sielay-link/mod/link-hub-client.js'
 
 // After a /clear or a restart, $.state is empty: the session no longer holds the conversation's peer
 // and link_reply asks the hub with conversation_id and no `to`.
-const CONV = 'e1a11b46-be8f-4d37-9df5-d2825ca18b9f'
+const CONV = 'e1b2c3d4-1111-4222-8333-444455556666'
 const PEER = 'marina/vps/coordinador'
 const from = { name: 'api' }
 const ANSWER = { id: 'm', conversation_id: CONV, turn: 3, turns_left: 7, gate: 'auto', status: 'queued' }
@@ -81,7 +81,7 @@ test('a conversation that already ended is answered as closed, without a destina
 
 test('a short id is named as cut, with how many characters it has, and never reaches the hub', async () => {
   const h = deps(async () => assert.fail('no request'))
-  const r = await runLinkTool('link_reply', { conversation: 'e1a11b46', text: 'ok' }, h.d)
+  const r = await runLinkTool('link_reply', { conversation: 'e1b2c3d4', text: 'ok' }, h.d)
   assert.match(r.deny ?? '', /parece cortado \(8 caracteres; el completo tiene 36\)/)
   assert.equal(h.sent.length, 0)
 })
