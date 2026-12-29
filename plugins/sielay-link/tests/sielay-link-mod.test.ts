@@ -1062,7 +1062,7 @@ test('/link on a copy that never saw session.start says it has not started, not 
   expect(sent.length).toBe(0)
 })
 
-test('a 429 too_many_sessions names both caps: 16 online and 200 new sessions in 7 days', { options: { link_token: 'test-token' } }, async ($, on) => {
+test('a 429 too_many_sessions names both caps: too many online and 200 new sessions in 7 days', { options: { link_token: 'test-token' } }, async ($, on) => {
   mock.clock(on, { now: 4_000_000 })
   mock.store(on)
   mock.env(on, { HOME: '/nowhere' })
@@ -1070,6 +1070,6 @@ test('a 429 too_many_sessions names both caps: 16 online and 200 new sessions in
   on('http.fetch', () => ({ value: { status: 429, ok: false, headers: {}, text: JSON.stringify({ code: 'too_many_sessions' }) } }))
   await $.session.start({ cwd: '/srv/p', surface: 'terminal', isInteractive: true })
   const r: any = await $.tool.call({ tool: 'mcp__sielay-link__link_send', to: 'ana/laptop/api', text: 'hola' } as any)
-  expect(String(r.deny)).toContain('16 en línea')
+  expect(String(r.deny)).toContain('demasiadas en línea')
   expect(String(r.deny)).toContain('200 sesiones nuevas en 7 días')
 })
