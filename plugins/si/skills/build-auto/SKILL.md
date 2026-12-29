@@ -11,7 +11,7 @@ metadata:
   deps: "git en el repo destino. Recomendado: AgentKit (skills /ak:*); sin él, cada etapa se hace con subagentes nativos. Opcional: /si:checkpoint para el cierre (--checkpoint) y red a context7.com (o su MCP) para consultar la doc de dependencias en las etapas 2 y 3."
   installs: []
   risk: none
-  version: "2.20.1"
+  version: "2.21.0"
 ---
 
 # Build-auto: backbone de proyecto autónomo
@@ -53,7 +53,7 @@ Clasifica al recibir el objetivo, **antes de armar la ficha**, con lo que ya tie
 | Revisión | 1 con contexto limpio | 1 y después solo el delta | Completa y después solo el delta |
 | Retros previas | No | Un resumen agregado | Un resumen agregado |
 
-La pasada normal de CI corre en los tres niveles. La re-revisión mira `git diff <sha revisado>..HEAD`, y tras un rebase `git range-diff`.
+La pasada normal de CI corre en los tres niveles. No pidas revisión con la CI del repo en rojo, si tiene, ni con conflicto con la rama principal: arréglalo primero. La re-revisión mira `git diff <sha revisado>..HEAD`, y tras un rebase `git range-diff`.
 
 **Nivel visible y modificable.** La tarjeta del Frame lleva una línea «Nivel: <chico|medio|grande>» con su motivo (los archivos contados y si hay riesgo alto) y cómo cambiarlo: la persona responde `nivel chico`, `nivel medio` o `nivel grande`. Si el riesgo alto subió el nivel, la tarjeta lo dice; si `--chico` o la persona piden chico con riesgo alto, la tarjeta lo deja escrito («chico pedido con riesgo alto: queda medio por <causa>») y se reporta en `flags` como `chico-rechazado-riesgo-alto:<causa>`. Si la persona lo cambia a medio o grande, su decisión queda escrita en la tarjeta («nivel fijado por la persona: <nivel>») y se reporta en `flags` como `nivel:<nivel>`.
 
@@ -112,7 +112,7 @@ Cada aprobación cubre el gate que se está mostrando: al pedirla, nombra ese ga
 - Commits y PRs en conventional commits y **sin atribución de IA** (ni Co-Authored-By, ni trailers de sesión, ni "Generated with"), salvo que el repo exija otra cosa.
 
 ## Etapa 8: Cierre
-Lee `references/cierre-y-retro.md`: `retro.yaml`, marcador y reporte. Antes de encolar el merge, la retro mínima ya está escrita en el plan; al confirmar el merge se manda con `done`. Después:
+Lee `references/cierre-y-retro.md`: `retro.yaml`, marcador y reporte. Antes de encolar el merge, la retro mínima ya está escrita en el plan; al confirmar el merge se manda con `done` (con `--alcance produccion`, al verificar la publicación). Después:
 - Apaga el corte de contexto de tu sesión: `node ${CLAUDE_SKILL_DIR}/scripts/corte-contexto.mjs --desactivar`.
 - Entrega el **reporte final** (formato en `references/disciplina-de-pruebas.md`), estilo brief: primero lo que necesita a la persona, luego lo que pasó.
 - Con `--checkpoint`: invoca `/si:checkpoint`, que sigue el cierre que declare el repo. Si no está instalada, usa `/ak:journal` y `/ak:handoff --include-status`; sin AgentKit, escribe la bitácora y el handoff a mano en el lugar que use el repo. Sin el flag, sugiere en una línea correr `/si:checkpoint`.

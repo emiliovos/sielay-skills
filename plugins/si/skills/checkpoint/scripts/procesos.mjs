@@ -6,10 +6,10 @@ import { redactar, recortar } from './redactar.mjs';
 
 export const SIN_COMANDO = '(no legible)';
 const INICIO_EVAL = "|| true && eval '";
-const ENVOLTORIO = /^(?:\S*\/)?bash -c source \S*snapshot/;
+const ENVOLTORIO = /^(?:\S*\/)?(?:bash|zsh) -c (?:-l )?source \S*snapshot/;
 
 // El envoltorio de cada llamada Bash del claude es
-//   bash -c source <snapshot> && <preámbulo de exports> && eval '<comando>' && pwd -P >| <archivo>
+//   bash|zsh -c [-l] source <snapshot> && <preámbulo de exports> && eval '<comando>' && pwd -P >| <archivo>
 // El comando real es lo que va dentro de eval '…', con cada comilla simple
 // original escapada como '"'"'. Nunca se devuelve el preámbulo.
 export function extraerComando(cmdline) {

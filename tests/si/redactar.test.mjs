@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { redactar, recortar } from '../../plugins/si/skills/checkpoint/scripts/redactar.mjs';
 
 test('redacta Bearer, Authorization, --token y token=', () => {
-  assert.equal(redactar('curl -H "Bearer abc.def"'), 'curl -H "Bearer [redactado]');
+  assert.equal(redactar('curl -H "Bearer abc.def"'), 'curl -H "Bearer [redactado]"');
   assert.ok(!redactar('Authorization: Bearer s3cr3t').includes('s3cr3t'));
   assert.equal(redactar('cli --token abc123 x'), 'cli --token=[redactado] x');
   assert.equal(redactar('cli --token=abc123'), 'cli --token=[redactado]');

@@ -61,7 +61,7 @@ Cada vez que el build espera algo, manda `waiting` junto con el estado:
 ```
 - `waiting_approval` → siempre `on: "you"`. `blocked` → `on` según a quién o qué se espera: `you` (decisión o guardarraíl), `terminal` (otra sesión), `pr`, `ci`, `external` o `error` (solo una falla real).
 - Al volver a `running` manda `waiting: null`. Al cerrar con `done` el servidor lo borra.
-- Límites: `on` obligatorio; `who` máximo 120; `what` y `next` máximo 160; `href` máximo 300, solo `https:` o ruta relativa. Sin secretos.
+- Límites: `on` obligatorio; `who` máximo 120; `what` y `next` máximo 160; `href` máximo 300, solo `https:` o ruta desde la raíz de la app (`/builds/…`). Sin secretos.
 - Un plugin que no conoce el campo lo rechaza: repite la llamada sin él y no lo vuelvas a mandar en ese build.
 
 ## `flow`
@@ -84,7 +84,7 @@ Solo el coordinador. Al **cerrar cada etapa** manda la evidencia de esa etapa; r
              { "label": "Evidencia", "value": "reporte de verificación", "href": "plans/…/reports/verify.md" } ] } }
 ```
 - `stage` es la etapa que se cierra. Hasta 8 `items`; `label` máximo 80, `value` máximo 160, `href` opcional (`https:` o ruta relativa, máximo 300).
-- Cada `value` se entiende solo, sin abrir el enlace: el resultado y sus cifras clave («verde · 3626 pruebas · 6 min», «causa: el poll pisa el estado en server/x.js:42», «2 High arreglados, 0 abiertos»). Nunca solo «ver reporte»: el `href` es para quien quiera más. Los `items` hablan del build y sus objetivos, no del paso en abstracto: en Verificar, qué criterios de aceptación pasan o fallan (`c1 pasa · …`); en Arreglo o Implementar, qué cambió para el Goal o el síntoma; en Plan, los carriles y el estimado; en Revisar, los hallazgos abiertos y cerrados. Cuando el item es un criterio, el `label` es el criterio con su estado al inicio (`✓ c1 …`, `◷ c2 …`, `✗ c3 …`) y el `value`, su resultado.
+- Cada `value` se entiende solo, sin abrir el enlace: el resultado y sus cifras clave («verde · 3626 pruebas · 6 min», «causa: el poll pisa el estado en server/x.js:42», «2 High arreglados, 0 abiertos»). Nunca solo «ver reporte»: el `href` es para quien quiera más. Los `items` hablan del build y sus objetivos, no del paso en abstracto: en Verificar, qué criterios de aceptación pasan o fallan (`c1 pasa · …`); en Arreglo o Implementar, qué cambió para el Goal o el síntoma; en Plan, los carriles y el estimado; en Revisar, los hallazgos abiertos y cerrados (los arma `hallazgos-veredicto.mjs --stage-detail`, `ejecucion-autonoma.md`; Línea los muestra en el «Más» de la fila del PR). Cuando el item es un criterio, el `label` es el criterio con su estado al inicio (`✓ c1 …`, `◷ c2 …`, `✗ c3 …`) y el `value`, su resultado.
 - Qué va como item: el reporte de la etapa, el PR, la corrida de CI, una captura o el archivo:línea de la causa. Cada uno con su enlace si lo tiene.
 - Sin secretos, con la misma disciplina que el `summary`.
 
@@ -133,7 +133,7 @@ Solo con `status: "done"`; sale de `retro.yaml` (`cierre-y-retro.md`):
 ## Deploy ligero de sielay (`--chico`; `--una` se acepta sin efecto)
 Es la declaración que pide `receta-de-deploy.md` para este repo:
 - El comando ligero es la cola de merge con `SIELAY_AUTO_DEPLOY` encendido: al vaciarse la cola publica por sí sola, a cualquier hora salvo que `SIELAY_AUTO_DEPLOY_WINDOW` la acote, y sin tocar migraciones, dependencias ni `.env`.
-- El sí por PR es la etiqueta `deploy-ok`. La sesión la pone solo con un `aut#N` de `<admin del repo>` verificado con `authorization_check`, y con un tope de 3 PRs que cambian la imagen en el rango a publicar (los de docs, planes, scripts o pruebas no cuentan, pero también llevan la etiqueta).
+- El sí por PR es la etiqueta `deploy-ok`. La terminal la pone al abrir un PR que cambia la imagen, sin pedir un `aut#N` por PR: basta el `aut#N` de `<admin del repo>` con que se encendió el interruptor. Un PR de docs, planes, scripts o pruebas no la necesita ni cuenta para el tope de 3 PRs que cambian la imagen en el rango a publicar. Quitarla antes del deploy frena ese PR y los que entren después.
 - Si la cola sale con código 10 (no es ligero), o el cambio cae fuera de la ventana acotada, el deploy va por `deploy-auto` con su ritual y su aprobación.
 - No existe un camino `--approved`.
 - `flow` sigue siendo `full`, `chico` o `fix`. Con `--chico` (con o sin `--una`) el flujo es `chico` y hay un solo `gate`, el de la etapa 1.

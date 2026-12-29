@@ -194,10 +194,10 @@ Todos los modos agregan al handoff un bloque `ENTORNO VIVO` (crons de `CronList`
 
 | Modo | Qué hace | Handoff | Largo |
 |---|---|---|---|
-| `/si:checkpoint` (cierre) | Bitácora, docs solo si cambió algo visible, commit y push en segundo plano; el inventario y el reporte llegan cuando el push termina | según tu `## Cierre de sesión` | completo |
-| `/si:checkpoint continuar` | Commit local y el bloque de reporte, para seguir la misma tarea tras `/clear` | pantalla: objetivo, estado, siguiente, ENTORNO VIVO, ARRANQUE | hasta 25 líneas |
-| `/si:checkpoint autonomo` | Igual que `continuar`, sin preguntas, para terminales de un build | archivo `~/handoffs/<sesion>.md` | hasta 40 líneas |
-| `/si:checkpoint coordinador` | Cierre completo y, además, las demás sesiones de la máquina y los renglones marcados `(coordinador)` | según tu `## Cierre de sesión` | completo |
+| `/si:checkpoint` (cierre) | Bitácora, docs solo si cambió algo visible, commit y push en segundo plano; el inventario y el reporte llegan cuando el push termina | según tu `## Cierre de sesión`, más `~/handoffs/<sesion>.md` con «## Retoma» | completo |
+| `/si:checkpoint continuar` | Commit local y el bloque de reporte, para seguir la misma tarea tras `/clear` | archivo `~/handoffs/<sesion>.md` con «## Retoma» arriba; en pantalla, una línea | hasta 25 líneas |
+| `/si:checkpoint autonomo` | Igual que `continuar`, sin preguntas, para terminales de un build | archivo `~/handoffs/<sesion>.md` con «## Retoma» arriba | hasta 40 líneas |
+| `/si:checkpoint coordinador` | Cierre completo y, además, las demás sesiones de la máquina y los renglones marcados `(coordinador)` | según tu `## Cierre de sesión`, más `~/handoffs/<sesion>.md` con «## Retoma» | completo |
 
 Al retomar, `entorno-vivo.mjs --verificar <handoff>` clasifica lo que quedó: procesos muertos (un PID reciclado con otra hora de inicio cuenta como muerto), huérfanos anteriores al handoff y duplicados. No mata nada por sí solo. La sesión nueva detiene (con `--detener <pid>`, que solo acepta hijos directos de su propio `claude`) los huérfanos que el handoff marca `vigía: sí`, es decir, monitores y bucles de espera que se vuelven a armar; los demás se reportan y se pregunta qué hacer (en `autonomo` se dejan vivos). También reporta, sin detenerlos, los procesos del handoff que siguen vivos con el mismo inicio pero no cuelgan de ese `claude` (`vivos_ajenos`). Hay inventario de procesos en Linux y macOS; en otras plataformas el script lo avisa y sigue con lo demás.
 
@@ -222,9 +222,9 @@ Un renglón con comando entre backticks se ejecuta desde la raíz del repo, en p
 |---|---|
 | `/si:checkpoint` | Cierre de sesión: journal, docs, commit, push y handoff para retomar en otra terminal, con el entorno vivo de la sesión (crons, procesos en segundo plano, estado git) y una verificación al retomar. Modos `continuar`, `autonomo` y `coordinador`: ver «Formato del handoff por modo» |
 | `/si:checkpoint-terminal` | Cierre de una sola llamada para una terminal cuyo encargo ya terminó; falla cerrado si queda algo abierto. Solo si se pide por su nombre; nunca es el cierre por omisión |
-| `/si:build-auto` | Proyecto autónomo en 7 etapas: tú apruebas Frame, Evidencia y Plan; los agentes implementan, prueban, revisan y entregan hasta merge o producción por la compuerta de pruebas del repo. Funciona con PRs o con push directo a main; AgentKit (`/ak:*`) es recomendado, no obligatorio |
+| `/si:build-auto` | Proyecto autónomo en 8 etapas: tú apruebas rumbo y plan; los agentes implementan, prueban, revisan y entregan hasta merge o producción por la compuerta de pruebas del repo. Funciona con PRs o con push directo a main; AgentKit (`/ak:*`) es recomendado, no obligatorio |
 | `/si:build-rapido` | Lo mismo que `/si:build-auto`, pero sin compuerta, TDD, E2E ni prueba de regresión: verifica con typecheck o build, la app arrancada y capturas. Para cuando las pruebas cuestan más de lo que atrapan y la persona prueba en su dispositivo. Si el proyecto necesita pruebas, usa `/si:build-auto` |
-| `/si:mejora-continua` | Convierte la bitácora de anomalías del día en 1–3 PRs con prueba de regresión para revisar (nunca mergea). La ruta de la bitácora sale de la línea `Anomalías:` (o `Reporte:`) del `## Cierre de sesión` del `CLAUDE.md` del repo |
+| `/si:mejora-continua` | Convierte la bitácora de anomalías del día, empezando por las quejas repetidas de la persona dueña, en arreglos chicos con PR y prueba de regresión, sin tope de cuántos (nunca mergea). La ruta de la bitácora sale de la línea `Anomalías:` (o `Reporte:`) del `## Cierre de sesión` del `CLAUDE.md` del repo |
 | `si-auto` (plugin aparte) | Nota de sesión automática fuera del repo, entregada a la sesión siguiente |
 | `si-retoma` (plugin aparte) | Avisa tras el `/clear` si hay una Retoma de esta sesión y la mete al escribir «retoma» |
 | `sielay-link` (plugin aparte) | Mensajes entre sesiones de Claude Code emparejadas por el hub de sielay, con franja para aceptar o rechazar |

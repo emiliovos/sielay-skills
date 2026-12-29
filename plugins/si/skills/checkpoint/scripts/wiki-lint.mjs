@@ -7,7 +7,7 @@
 // del CLAUDE.md del repo, y `- Bitácora: git` apaga la revisión de log.md. --semanal agrega huérfanas y páginas viejas.
 import { readFileSync, readdirSync, statSync, realpathSync } from 'node:fs';
 import { join, relative, resolve, sep } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 import { revisarWiki } from './wiki-reglas.mjs';
 
 const MAX_PAGINAS = 2000;
@@ -96,4 +96,10 @@ export function main(argv = process.argv.slice(2), { log = console.log, err = co
   }
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) process.exitCode = main();
+// Node resuelve los symlinks del script principal en import.meta.url, no en
+// argv[1]: sin realpath en los dos lados, llamado por un enlace no haría nada.
+const esPrincipal = () => {
+  try { return realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url)); } catch { return false; }
+};
+
+if (esPrincipal()) process.exitCode = main();

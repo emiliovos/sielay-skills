@@ -30,7 +30,13 @@ test('parseHandoff lee solo el bloque ENTORNO VIVO, con hora y marca de vigía',
 });
 
 test('parseHandoff sin bloque no inventa filas', async () => {
-  assert.deepEqual(parseHandoff('# nada'), { desde: null, filas: [], bloque: false, aprobaciones: { citadas: [], sinId: [] } });
+  assert.deepEqual(parseHandoff('# nada'), { desde: null, filas: [], bloque: false, ilegibles: [], aprobaciones: { citadas: [], sinId: [] } });
+});
+
+test('parseHandoff devuelve como ilegible el renglón de proceso fuera de formato', async () => {
+  const h = parseHandoff(HANDOFF.replace('- git:', '- pid sin número\n- git:'));
+  assert.deepEqual(h.ilegibles, ['- pid sin número']);
+  assert.equal(h.filas.length, 3);
 });
 
 test('verificar: muertos, pid reciclado, huérfanos anteriores a desde y duplicados', async () => {
