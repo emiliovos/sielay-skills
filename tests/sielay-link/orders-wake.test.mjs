@@ -26,6 +26,52 @@ const ORDERS = [
   'AVANCE: ya quedó. Corre la medida',
   'AVANCE #12 · parte b · corre la medida',
   'AVANCE: quedó.\n**Siguiente:** corre la medida',
+  // after a comma or «y»
+  'AVANCE: listo, corre la medida',
+  'AVANCE: ya quedó, mándame la salida',
+  'AVANCE: listo y ahora revisa #12',
+  // with a word in front of the verb
+  'AVANCE: cuando puedas, revisa el diff',
+  'AVANCE: cuando puedas revisa el diff',
+  'AVANCE: ahora corre la medida',
+  'AVANCE: luego revisa #12',
+  'AVANCE: después corre la medida',
+  'AVANCE: ya corre la medida',
+  'AVANCE: ya puedes cerrar',
+  'AVANCE: Tú corre la medida',
+  // what is left to do, in the infinitive
+  'AVANCE: Siguiente: correr la medida en la otra máquina',
+  'AVANCE: quedó.\n**Siguiente:** correr la medida',
+  'AVANCE: Pendiente: revisar el PR 12',
+  'AVANCE: falta correr la medida',
+  'AVANCE: te toca revisar #12',
+  // asked with «que»
+  'AVANCE: necesito que corras la medida',
+  'AVANCE: te pido que revises #12',
+  // more verbs
+  'AVANCE: aplica la migración en la copia',
+  'AVANCE: lanza el run de nuevo',
+  'AVANCE: arranca el vigía',
+  'AVANCE: prueba con la rama nueva',
+  'AVANCE: pruébalo en la otra máquina',
+  'AVANCE: deja la rama como está',
+  'AVANCE: vuelve a correr el run',
+  'AVANCE: reporta el resultado',
+  'AVANCE: envía el veredicto',
+  'AVANCE: entrega el reporte',
+  'AVANCE: rehaz el commit',
+  'AVANCE: busca quién lee esa línea',
+  'AVANCE: anota la anomalía',
+  'AVANCE: copia el handoff',
+  'AVANCE: mueve el worktree',
+  // for more than one reader
+  'AVANCE: corran la medida',
+  'AVANCE: mándenme la salida',
+  'AVANCE: no muevan la rama',
+  // between backticks
+  'AVANCE: para verlo\n`SIELAY_X=1 node scripts/ops/x.mjs`',
+  'AVANCE: siguiente: `/verify`',
+  'AVANCE: listo; luego `/code-review medium`',
 ]
 const NEWS = [
   'AVANCE: pasé las pruebas a la carpeta nueva',
@@ -40,6 +86,17 @@ const NEWS = [
   'AVANCE: node 22 instalado en la otra máquina',
   'AVANCE: quedó en `scripts/ops/x.mjs` y en `server/lib`',
   'AVANCE: no antes de las 18:00 por la ventana del proveedor',
+  'AVANCE: rebase sobre master',
+  'AVANCE: prueba nueva',
+  'AVANCE: listo, quedó',
+  'AVANCE: listo, prueba nueva y rebase sobre master',
+  'AVANCE: ya quedó y ahora está en verde',
+  'AVANCE: copia de la base lista, entrega completa',
+  'AVANCE: las dos ramas pasan y corren en la otra máquina',
+  'AVANCE: no pasan dos pruebas',
+  'AVANCE: me falta revisar el PR 12',
+  'AVANCE: siguiente corte, ayer quedó el primero',
+  'AVANCE: quedó en `/tmp` y en `/home/ana/x.md`',
 ]
 
 test('an AVANCE that carries a command or starts with an instruction does not wait', () => {
