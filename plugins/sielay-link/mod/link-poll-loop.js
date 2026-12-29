@@ -32,6 +32,8 @@ export const OFF_RECHECK_MS = 5_000
 export const MIN_EMPTY_POLL_MS = 1_000
 /** How soon a tick that found another one running tries again. */
 export const BUSY_RETRY_MS = 250
+/** The hub answers 400 to a whole poll that carries more than 100 acks; the rest ride the next one. */
+export const MAX_ACKS_PER_POLL = 100
 
 /**
  * The acks as they may go out now: a release (`injected`) replaces a `quiet_held`
@@ -110,8 +112,9 @@ export function createPollLoop({ schedule, getClient, buildSession, handler, isO
       }
       const session = await buildSession()
       const info = await clientInfo()
-      const ack = settleAcks([...pendingAcks, ...(handler.takeReleased?.() ?? [])], quietAck)
-      pendingAcks = []
+      const settled = settleAcks([...pendingAcks, ...(handler.takeReleased?.() ?? [])], quietAck)
+      const ack = settled.slice(0, MAX_ACKS_PER_POLL)
+      pendingAcks = settled.slice(MAX_ACKS_PER_POLL)
       /** @type {any} */
       let data
       const startedAt = await now()

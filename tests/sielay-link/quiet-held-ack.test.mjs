@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createInboundHandler } from '../../plugins/sielay-link/mod/link-inbound-handler.js'
-import { createPollLoop, settleAcks } from '../../plugins/sielay-link/mod/link-poll-loop.js'
+import { createPollLoop, settleAcks, MAX_ACKS_PER_POLL } from '../../plugins/sielay-link/mod/link-poll-loop.js'
 import { parseQuietRule } from '../../plugins/sielay-link/mod/link-quiet-hold.js'
 import { HubError } from '../../plugins/sielay-link/mod/link-hub-client.js'
 
@@ -179,4 +179,31 @@ test('settling keeps the release over a quiet_held of the same id, in either ord
   for (const acks of [[quiet('a'), done('a')], [done('a'), quiet('a')]]) assert.deepEqual(settleAcks(acks, true), [done('a')])
   assert.deepEqual(settleAcks([quiet('a'), shown, done('b')], true), [quiet('a'), shown, done('b')])
   assert.deepEqual(settleAcks([quiet('a'), shown], false), [done('a'), shown])
+})
+
+const ids = Array.from({ length: 101 }, (_, i) => `m${i}`)
+const many = () => hub(NEW_HUB, ...ids.map(id => message(id)))
+
+test('101 pending acks go as 100 and then 1, both when held and when released', async () => {
+  assert.equal(MAX_ACKS_PER_POLL, 100)
+  const s = loopOver([many(), hub(NEW_HUB), hub(NEW_HUB), hub(NEW_HUB), hub(NEW_HUB)])
+  await s.step()
+  await s.step()
+  await s.step()
+  assert.deepEqual(s.sent[1], ids.slice(0, 100).map(quiet))
+  assert.deepEqual(s.sent[2], ids.slice(100).map(quiet))
+  await s.h.onTurnStart()
+  await s.step()
+  await s.step()
+  assert.deepEqual(s.sent[3], ids.slice(0, 100).map(done))
+  assert.deepEqual(s.sent[4], ids.slice(100).map(done))
+})
+
+test('a refused poll never grows the batch past 100, and nothing is lost', async () => {
+  const refused = () => new HubError('http', 'hub answered 400', { status: 400 })
+  const s = loopOver([many(), refused(), refused(), {}, {}])
+  for (let i = 0; i < 5; i++) await s.step()
+  for (const n of [1, 2, 3]) assert.equal(s.sent[n].length, 100)
+  assert.deepEqual(s.sent[3], ids.slice(0, 100).map(done))
+  assert.deepEqual(s.sent[4], ids.slice(100).map(done))
 })
