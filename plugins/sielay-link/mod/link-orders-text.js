@@ -3,7 +3,7 @@
 // wait for the next turn as one that only informs. By words, so it catches the
 // usual shapes, not every wording; in doubt it wakes. Pure (no `$`).
 
-/** `/si:checkpoint`, `/clear`: a slash command, not a path (`/home/x`). */
+/** `/si:checkpoint`, `/clear`: a slash command, not a path (`/etc/x`). */
 const SLASH = /(?<![\p{L}\p{N}/._~-])\/(?:[a-z][a-z-]*:[a-z][a-z-]*|checkpoint|clear|compact|reload-plugins)(?![\p{L}\p{N}/-])/u
 
 /** A shell line: a program of these with something after it, at the start of a line or of what follows «: ». */
