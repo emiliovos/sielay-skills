@@ -18,6 +18,10 @@
 //   that wakes it, or once the oldest waited long enough. It goes through the
 //   adapter like any other, never as hook context: that channel would present a
 //   peer's words with more authority than the harness's own frame gives them.
+// - A hub that lists `quiet_held` in a poll's `ack_outcomes` hears that a held
+//   message is waiting, and `injected` once it goes in (`takeReleased`). Any
+//   other hub refuses a whole poll with an unknown outcome: it gets `injected`
+//   when the message is held, and nothing on release.
 // - The strip keeps arrival order: a newer message never takes the place of
 //   the one on screen.
 
@@ -40,7 +44,7 @@ const refusal = (err, what) => /** @type {{ code?: unknown } | null} */ (err)?.c
 
 /**
  * @typedef {import('./link-inbound-framing.js').Delivery} Delivery
- * @typedef {{ id: string, outcome: 'injected'|'shown' }} Ack
+ * @typedef {{ id: string, outcome: import('./link-inbound-store.js').Outcome }} Ack
  * @typedef {import('./link-inbound-store.js').StoreLike} StoreLike
  */
 
@@ -162,10 +166,27 @@ export function createInboundHandler({ store, adapter, readMode, onStrip, onConv
     await adapter.inject(boardDigest(ds, selfAddress))
   }
 
-  const held = createHeldQueue({ readHeld, writeHeld, quietRule, isBusy, now, log, inject, digest, mayRun: async delivery => shouldInject({ delivery, mode: await readMode() }) })
+  /** `injected` acks of released messages the hub knows as `quiet_held`, until the poll loop takes them. */
+  /** @type {Ack[]} */
+  let released = []
+  /** @param {import('./link-inbound-store.js').HeldMessage} h @param {string} instanceId */
+  async function onReleased({ delivery, quiet }, instanceId) {
+    if (!quiet) return
+    released.push({ id: delivery.id, outcome: 'injected' })
+    await remember(instanceId, delivery.id, 'injected')
+  }
+
+  const held = createHeldQueue({ readHeld, writeHeld, quietRule, isBusy, now, log, inject, digest, onReleased, mayRun: async delivery => shouldInject({ delivery, mode: await readMode() }) })
 
   return {
     currentStrip,
+
+    /** The release acks not taken yet; each is handed out once. @returns {Ack[]} */
+    takeReleased() {
+      const acks = released
+      released = []
+      return acks
+    },
 
     /** A dead instance's held messages join this one's (link-instance-identity.js adoptOrphans). @param {string} fromId @param {string} toId */
     adoptHeld: (fromId, toId) => held.adopt(fromId, toId),
@@ -184,7 +205,7 @@ export function createInboundHandler({ store, adapter, readMode, onStrip, onConv
     /**
      * Handles one poll answer; returns the acks to send with the next poll.
      * @param {string} instanceId
-     * @param {{ messages?: unknown[], strip?: unknown[], notices?: unknown[], session?: { address?: unknown } }} data
+     * @param {{ messages?: unknown[], strip?: unknown[], notices?: unknown[], session?: { address?: unknown }, ack_outcomes?: unknown }} data
      * @returns {Promise<Ack[]>}
      */
     async handlePoll(instanceId, data) {
@@ -192,6 +213,7 @@ export function createInboundHandler({ store, adapter, readMode, onStrip, onConv
       const acks = []
       if (typeof data.session?.address === 'string') selfAddress = data.session.address
       lastInstance = instanceId
+      const quietAck = Array.isArray(data.ack_outcomes) && data.ack_outcomes.includes('quiet_held')
       await held.flushIfDue(instanceId)
       for (const [id, d] of Object.entries(await readPending(instanceId))) {
         try {
@@ -240,10 +262,10 @@ export function createInboundHandler({ store, adapter, readMode, onStrip, onConv
           try {
             const rule = await quietRule()
             if (rule?.board ? isBoard(d, rule, selfAddress) : !isBusy() && isQuiet(d.body, rule)) {
-              await held.add(instanceId, d)
-              seen.set(d.id, 'injected')
-              await remember(instanceId, d.id, 'injected')
-              acks.push({ id: d.id, outcome: 'injected' })
+              const waiting = quietAck ? 'quiet_held' : 'injected'
+              await held.add(instanceId, d, { quiet: quietAck, then: () => remember(instanceId, d.id, waiting) })
+              seen.set(d.id, waiting)
+              acks.push({ id: d.id, outcome: waiting })
               continue
             }
             await held.flush(instanceId) // what waited goes first: a message never overtakes an older one

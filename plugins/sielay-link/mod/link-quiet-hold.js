@@ -93,10 +93,11 @@ export function isQuiet(body, rule) {
  *   mayRun: (d: Delivery) => Promise<boolean>,
  *   inject: (d: Delivery, instanceId: string) => Promise<void>,
  *   digest?: (ds: Delivery[], instanceId: string) => Promise<void>,
+ *   onReleased?: (h: HeldMessage, instanceId: string) => Promise<void>,
  *   log: (msg: string) => void,
- * }} deps `digest` delivers in the board mode: all that may run, in one go
+ * }} deps `digest` delivers in the board mode: all that may run, in one go; `onReleased` hears of each held message that went in
  */
-export function createHeldQueue({ readHeld, writeHeld, quietRule, isBusy, now, mayRun, inject, digest, log }) {
+export function createHeldQueue({ readHeld, writeHeld, quietRule, isBusy, now, mayRun, inject, digest, onReleased, log }) {
   /** Polls and turn starts overlap: the list is touched one at a time, so nothing goes in twice. */
   /** @type {Promise<unknown>} */
   let queue = Promise.resolve()
@@ -105,6 +106,15 @@ export function createHeldQueue({ readHeld, writeHeld, quietRule, isBusy, now, m
     const run = queue.then(fn, fn)
     queue = run.catch(() => {})
     return run
+  }
+
+  /** It already went in: a failure here is only logged, never a second delivery. @param {HeldMessage} h @param {string} instanceId */
+  async function released(h, instanceId) {
+    try {
+      await onReleased?.(h, instanceId)
+    } catch (err) {
+      log(`held ${h.delivery.id} released but not marked: ${err instanceof Error ? err.message : String(err)}`)
+    }
   }
 
   /**
@@ -129,6 +139,7 @@ export function createHeldQueue({ readHeld, writeHeld, quietRule, isBusy, now, m
             return
           }
           await writeHeld(instanceId, left.slice(end))
+          for (const h of left.slice(i, end)) await released(h, instanceId)
         }
         return
       }
@@ -141,8 +152,9 @@ export function createHeldQueue({ readHeld, writeHeld, quietRule, isBusy, now, m
           log(`held ${delivery.id} not delivered yet: ${err instanceof Error ? err.message : String(err)}`)
           return
         }
-        left.shift()
+        const [went] = left.splice(0, 1)
         await writeHeld(instanceId, left)
+        await released(went, instanceId)
       }
     })
   }
@@ -169,10 +181,18 @@ export function createHeldQueue({ readHeld, writeHeld, quietRule, isBusy, now, m
       })
     },
 
-    /** @param {string} instanceId @param {Delivery} delivery */
-    async add(instanceId, delivery) {
+    /**
+     * `quiet` marks one the hub is told is waiting. `then` runs before any flush can
+     * take the message, so what it writes never lands after the release's own.
+     * @param {string} instanceId @param {Delivery} delivery
+     * @param {{ quiet?: boolean, then?: () => Promise<void> }} [opts]
+     */
+    async add(instanceId, delivery, { quiet = false, then } = {}) {
       const at = await now()
-      await oneAtATime(async () => writeHeld(instanceId, [...(await readHeld(instanceId)), { delivery, at }]))
+      await oneAtATime(async () => {
+        await writeHeld(instanceId, [...(await readHeld(instanceId)), { delivery, at, ...(quiet ? { quiet } : {}) }])
+        await then?.()
+      })
     },
 
     /**

@@ -109,6 +109,11 @@ Para que el modelo las use sin preguntarte cada vez, agrégalas a `permissions.a
 { "permissions": { "allow": ["mcp__sielay-link__link_send", "mcp__sielay-link__link_reply", "mcp__sielay-link__link_peers", "mcp__sielay-link__link_read", "mcp__sielay-link__link_build_stage", "mcp__sielay-link__link_watch"] } }
 ```
 
+## Novedades de la 1.35.0
+
+- **El hub distingue un aviso retenido de uno entregado:** un mensaje que espera el siguiente turno se confirma `quiet_held` y, al entrar, `injected`. El ack `quiet_held` requiere el hub con el soporte de `ack_outcomes` desplegado; sin él, el plugin se porta como antes (confirma `injected` al retener).
+- **Para tomarla:** `claude plugin update sielay-link@sielay` y `/reload-plugins` en cada sesión abierta (o reiniciarla), cuando el `ref` del marketplace apunte a esta versión.
+
 ## Novedades de la 1.34.1
 
 - **El tope de sesiones ya no dice un número:** el 429 `too_many_sessions` y la franja dicen «demasiadas en línea a la vez, o más de 200 sesiones nuevas en 7 días». El tope en línea por máquina lo fija el hub y subió; el número que decía el mensaje ya no era cierto.

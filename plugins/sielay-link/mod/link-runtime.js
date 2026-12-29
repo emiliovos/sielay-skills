@@ -343,7 +343,7 @@ export async function decisionContext($, rt, id) {
     instanceId: session.instance_id,
     /** @param {'accepted'|'rejected'} decision */
     decide: (decision) => client.decide({ session, id, decision }),
-    /** @param {{ id: string, outcome: 'injected'|'shown' }} a */
+    /** @param {import('./link-inbound-handler.js').Ack} a */
     ack: (a) => client.ack({ session, ack: [a] }),
   }
 }
