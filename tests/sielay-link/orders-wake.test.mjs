@@ -17,6 +17,15 @@ const ORDERS = [
   'AVANCE: terminé, sigue /si:checkpoint',
   'AVANCE: para verlo\n`gh pr checks 12 --watch`',
   'AVANCE: el comando es: git fetch origin',
+  'AVANCE: sigue con la fase 2',
+  'AVANCE: arregla el lint',
+  'AVANCE: espera mi aviso',
+  'AVANCE: listo, con `gh pr checks 12` se ve',
+  'AVANCE: pnpm test',
+  'AVANCE: ./scripts/x.sh',
+  'AVANCE: ya quedó. Corre la medida',
+  'AVANCE #12 · parte b · corre la medida',
+  'AVANCE: quedó.\n**Siguiente:** corre la medida',
 ]
 const NEWS = [
   'AVANCE: pasé las pruebas a la carpeta nueva',
@@ -25,6 +34,11 @@ const NEWS = [
   'AVANCE: el handoff está en /home/ana/handoffs/clear.md',
   'AVANCE limpiada web-3 (checkpoint 13:55): ya retoma desde su handoff',
   'AVANCE: no hay cambios en el servidor',
+  'AVANCE: PR 12 en verde. Sigue en borrador',
+  'AVANCE: rebasado. Espera su CI',
+  'AVANCE: listo · prueba nueva en la carpeta de siempre',
+  'AVANCE: node 22 instalado en la otra máquina',
+  'AVANCE: quedó en `scripts/ops/x.mjs` y en `server/lib`',
   'AVANCE: no antes de las 18:00 por la ventana del proveedor',
 ]
 
