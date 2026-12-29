@@ -109,6 +109,11 @@ Para que el modelo las use sin preguntarte cada vez, agrégalas a `permissions.a
 { "permissions": { "allow": ["mcp__sielay-link__link_send", "mcp__sielay-link__link_reply", "mcp__sielay-link__link_peers", "mcp__sielay-link__link_read", "mcp__sielay-link__link_build_stage", "mcp__sielay-link__link_watch"] } }
 ```
 
+## Novedades de la 1.34.1
+
+- **El tope de sesiones ya no dice un número:** el 429 `too_many_sessions` y la franja dicen «demasiadas en línea a la vez, o más de 200 sesiones nuevas en 7 días». El tope en línea por máquina lo fija el hub y subió; el número que decía el mensaje ya no era cierto.
+- **Para tomarla:** `claude plugin update sielay-link@sielay` y `/reload-plugins` en cada sesión abierta (o reiniciarla), cuando el `ref` del marketplace apunte a esta versión.
+
 ## Novedades de la 1.34.0
 
 - **Aviso de sesión de trabajo en la cuenta A:** un minuto después de arrancar, y luego cada media hora, la sesión lee su propio login con `claude auth status --json`, saca en memoria la huella de la cuenta (sha256 de orgId y email, la misma del panel de cuentas) y le pregunta al hub si es la cuenta con la letra A. El orgId y el email no se imprimen ni salen de la máquina. Si es la A y la dirección no está exceptuada, sale una línea amarilla en la franja y una sola `ALERTA` a la dirección que diga el hub (coordinador), con la dirección y la carpeta; se repite solo si cambia la cuenta, el destino o la carpeta. El panel (`/link`) muestra el estado de la última vuelta (`cuenta A: …`).
@@ -235,7 +240,7 @@ Para que el modelo las use sin preguntarte cada vez, agrégalas a `permissions.a
 
 - **Bypass y auto valen 7 días en idle:** una terminal que se queda en bypass o en auto un fin de semana sigue recibiendo en automático lo de un par con auto-ejecución (antes, a las 24 h sin un turno, todo caía a la franja). El tope vale también para un turno que quedó abierto sin fin. Los demás modos siguen con 24 h, y un par sin auto-ejecución sigue mandando todo a la franja: eso lo decide el hub, no la frescura. Constantes `AUTO_RUN_FRESH_MAX_MS` y `MODE_FRESH_MAX_MS` en `mod/link-mode-freshness.js`.
 - **`/link` en una copia que no arrancó:** tras un `/reload-plugins` a mitad de sesión ya no dice «Hub inválido (null) · token: none»; dice que esa copia aún no arrancó y que el poll lo lleva otra copia o hay que reiniciar la sesión.
-- **El tope de sesiones nombra sus dos causas:** el 429 `too_many_sessions` dice «16 en línea a la vez, o más de 200 sesiones nuevas en 7 días».
+- **El tope de sesiones nombra sus dos causas:** el 429 `too_many_sessions` dice «demasiadas en línea a la vez, o más de 200 sesiones nuevas en 7 días».
 - **Para tomarla:** `claude plugin update sielay-link@sielay` y `/reload-plugins` en cada sesión abierta (o reiniciarla).
 
 ## Novedades de la 1.12.0
@@ -428,7 +433,7 @@ Desde la 1.1.0, `/si:build-auto` llama a `link_build_stage` en cada cambio de et
   |---|---|
   | aceptado | `reported: true` |
   | todavía no hubo poll | `reported: false, reason: "pending"` |
-  | la máquina llegó a su tope de 16 sesiones en línea | `reason: "too_many_sessions"` |
+  | la máquina llegó a su tope de sesiones en línea | `reason: "too_many_sessions"` |
   | sielay-link apagado en el hub (503) | `reason: "paused"` |
   | token rechazado (401) | `reason: "unauthorized"` |
   | sin token | `reason: "unpaired"` |
