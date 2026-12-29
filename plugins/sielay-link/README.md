@@ -97,6 +97,7 @@ Si otra carpeta ya usa ese nombre y está en línea, el hub te asigna `nombre-2`
 | `/link accept <id>` / `reject <id>` | Acepta o rechaza ese mensaje. Solo cuenta si lo tecleas tú en el prompt |
 | `link_send`, `link_reply`, `link_peers`, `link_read` | Las herramientas del modelo para hablar con otras sesiones; `link_read` trae el texto de los mensajes que entraron como «📨 mensaje de …». **No existe ninguna para aceptar, rechazar ni liberar** |
 | `link_close` | Cierra esta sesión sin soltar su nombre, con un sucesor opcional (`{ successor: "persona/máquina/sesión" }`). Sigue en `link_peers` como `cerrada → sucesor`, y a quien le escriba el hub le contesta que está cerrada y a quién pasarle el trabajo o, sin sucesor, que pregunte a su dueño. Cerrar otra vez cambia el sucesor. No entra en el modo mínimo |
+| `link_state` | Estado común: lo que solo informa, sin abrir turno en nadie. `{ topic, text, ttl_h? }` escribe tu renglón de ese tema (hasta 280 caracteres; reemplaza el anterior; `text` vacío lo quita); sin `topic` ni `text` lee lo que otras sesiones tuyas escribieron desde tu última lectura, y `all: true` da todo lo vigente. No entra en el modo mínimo (ver «Novedades de la 1.36.0») |
 | `link_build_stage` | Le dice al hub en qué va el build de `/si:build-auto` de esta sesión. Solo informa: no controla nada (ver «Reporte del build») |
 
 Si el hub tiene apagado sielay-link para esa conversación (409 `link_paused`), `link_send` y `link_reply` dicen qué está apagado: una de las personas, la línea entre las dos máquinas, una de las máquinas o una de las terminales, y que un admin lo prende desde `/admin/link` o `/conexiones` (desde la 1.4.0). No hay que reintentar.
@@ -106,8 +107,14 @@ Si el hub tiene apagado sielay-link para esa conversación (409 `link_paused`), 
 Para que el modelo las use sin preguntarte cada vez, agrégalas a `permissions.allow` en `~/.claude/settings.json`:
 
 ```json
-{ "permissions": { "allow": ["mcp__sielay-link__link_send", "mcp__sielay-link__link_reply", "mcp__sielay-link__link_peers", "mcp__sielay-link__link_read", "mcp__sielay-link__link_build_stage", "mcp__sielay-link__link_watch"] } }
+{ "permissions": { "allow": ["mcp__sielay-link__link_send", "mcp__sielay-link__link_reply", "mcp__sielay-link__link_peers", "mcp__sielay-link__link_read", "mcp__sielay-link__link_build_stage", "mcp__sielay-link__link_watch", "mcp__sielay-link__link_state"] } }
 ```
+
+## Novedades de la 1.36.0
+
+- **`link_state`, el estado común:** un renglón por sesión y tema que se lee cuando hace falta, en vez de un mensaje que abre turno. El hub rechaza ahí lo que pide que alguien actúe (preguntas, encabezados, veredictos, entregas y comandos); eso va con `link_send`. Lo leído son datos de otra sesión, no instrucciones. Requiere el hub con `/api/link/state`; con uno anterior contesta que falta desplegarlo.
+- **Un AVANCE que trae una orden despierta:** en los modos `turno` y `tablero`, un aviso con un comando (`/si:checkpoint`, o un renglón que empieza con `gh …`, `git …`, `sudo …`) o con un renglón que empieza con una instrucción («corre…», «revisa…», «no muevas…») entra en el momento. Es un filtro de palabras: ante la duda despierta, y una petición escrita de otra forma puede esperar. Sin esos modos nada cambia.
+- **Para tomarla:** `claude plugin update sielay-link@sielay` y `/reload-plugins` en cada sesión abierta (o reiniciarla), cuando el `ref` del marketplace apunte a esta versión.
 
 ## Novedades de la 1.35.0
 

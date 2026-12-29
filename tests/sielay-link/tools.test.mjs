@@ -24,8 +24,8 @@ function deps({ client = {}, conversations = {}, address } = {}) {
   }
 }
 
-test('seven tools, none to decide or release; only link_build_stage waits behind ToolSearch', () => {
-  assert.deepEqual(LINK_TOOL_SPECS.map(s => s.name), ['link_send', 'link_reply', 'link_peers', 'link_read', 'link_build_stage', 'link_watch', 'link_close'])
+test('eight tools, none to decide or release; only link_build_stage waits behind ToolSearch', () => {
+  assert.deepEqual(LINK_TOOL_SPECS.map(s => s.name), ['link_send', 'link_reply', 'link_peers', 'link_read', 'link_build_stage', 'link_watch', 'link_close', 'link_state'])
   for (const s of LINK_TOOL_SPECS) {
     assert.equal(s.isDeferred, s.name === 'link_build_stage')
     assert.equal(s.inputSchema.type, 'object')

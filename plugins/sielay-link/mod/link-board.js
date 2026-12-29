@@ -15,11 +15,13 @@
 // In doubt it wakes: DUDA, DECISIÓN, ALERTA and ENCARGO headers never wait, even behind
 // markup or «Re:» («**ENCARGO #12**»), nor a first line with ENCARGO anywhere (in an acknowledgement, anywhere in it), nor any
 // message with «?», «¿» or one of the waking words anywhere (asksSomething), nor a
-// `<header> FINAL`. AVISO and the vigia sessions get no exception: their AVANCE waits
+// `<header> FINAL`, nor one that carries a command or has a line starting with an
+// instruction (link-orders-text.js). AVISO and the vigia sessions get no exception: their AVANCE waits
 // as any other, and an AVISO can relay an approval. Without «tablero» nothing changes.
 // Pure (no `$`): it reads the delivery and returns text.
 
 import { safeField, sanitizeText } from './link-inbound-framing.js'
+import { givesOrders } from './link-orders-text.js'
 import { BOARD, BOARD_DIGEST_MAX, BOARD_MAX_MIN, asksSomething } from './link-quiet-hold.js'
 import { splitAddress } from './link-render-text.js'
 import { who } from './link-thread-text.js'
@@ -72,7 +74,7 @@ export function isBoard(d, rule, selfAddress) {
   const body = d.body.normalize('NFC')
   const first = firstLine(body)
   const bare = unprefixed(first)
-  if (NEVER_WAITS.test(bare) || ORDER_ANYWHERE.test(first) || rule.wake.test(first) || asksSomething(body) || BOARD_ASKS.test(body)) return false
+  if (NEVER_WAITS.test(bare) || ORDER_ANYWHERE.test(first) || rule.wake.test(first) || asksSomething(body) || BOARD_ASKS.test(body) || givesOrders(body, rule.re)) return false
   // The whole address, not a prefix: «…/sielay-5» does not wake for «…/sielay-50».
   if (typeof selfAddress === 'string' && selfAddress.includes('/')) {
     const esc = selfAddress.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
