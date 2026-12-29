@@ -20,6 +20,7 @@ const STRIP = /** @type {const} */ ({ plugin: 'sielay-link', key: 'strip' })
 const NOTICE = /** @type {const} */ ({ plugin: 'sielay-link', key: 'notice' })
 const SELECTED = /** @type {const} */ ({ plugin: 'sielay-link', key: 'selected' })
 const BUILD = /** @type {const} */ ({ plugin: 'sielay-link', key: 'build' })
+const CUENTA_A = /** @type {const} */ ({ plugin: 'sielay-link', key: 'cuentaA' })
 
 /** @typedef {import('claude-code').EngineInterface} Engine */
 /** @typedef {import('./link-runtime.js').Runtime} Runtime */
@@ -91,13 +92,14 @@ export function buildLine(build) {
  */
 export async function renderBand($, e, rt) {
   if (e.props.hasSurvey) return null
-  const [{ value: strip = [] }, { value: notice = null }, { value: build = null }] = await Promise.all([
+  const [{ value: strip = [] }, { value: notice = null }, { value: build = null }, { value: cuentaA = null }] = await Promise.all([
     $.state.get(STRIP),
     $.state.get(NOTICE),
     $.state.get(BUILD),
+    $.state.get(CUENTA_A),
   ])
   const progress = buildLine(build)
-  if (strip.length === 0 && !notice && !progress) return null
+  if (strip.length === 0 && !notice && !progress && !cuentaA) return null
   const { Box, Text, Button } = $.ui.resolve(e)
   const first = strip[0]
   const width = Math.max(20, (e.props.bodyColumns || 80) - 4)
@@ -105,6 +107,7 @@ export async function renderBand($, e, rt) {
   return (
     <Box flexDirection="column">
       {notice ? <Text color="red">{oneLine(notice, width)}</Text> : null}
+      {cuentaA ? <Text color="yellow">{oneLine(cuentaA, width)}</Text> : null}
       {progress ? <Text dimColor>{oneLine(progress, width)}</Text> : null}
       {first ? (
         <Box flexDirection="column">

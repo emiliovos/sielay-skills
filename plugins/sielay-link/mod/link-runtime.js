@@ -10,8 +10,9 @@ import { createThreads, recordInbound } from './link-threads.js'
 import { createPollLoop } from './link-poll-loop.js'
 import { parseQuietRule } from './link-quiet-hold.js'
 import { createPairingFlow } from './link-pairing.js'
-import { buildSessionPayload, readMode } from './link-session-payload.js'
+import { buildSessionPayload, readMode, sessionDir } from './link-session-payload.js'
 import { PANE_ID } from './link-state-refs.js'
+import { CUENTA_A_EVERY_MS, CUENTA_A_FIRST_MS, checkCuentaA } from './link-cuenta-a.js'
 import { afterPoll } from './link-build-hooks.js'
 import { restoreModeCarry } from './link-mode-carry.js'
 
@@ -23,6 +24,7 @@ const PAIRING = /** @type {const} */ ({ plugin: 'sielay-link', key: 'pairing' })
 const CONVERSATIONS = /** @type {const} */ ({ plugin: 'sielay-link', key: 'conversations' })
 const NOTICE = /** @type {const} */ ({ plugin: 'sielay-link', key: 'notice' })
 const THREADS = /** @type {const} */ ({ plugin: 'sielay-link', key: 'threads' })
+const CUENTA_A = /** @type {const} */ ({ plugin: 'sielay-link', key: 'cuentaA' })
 
 export const CLIENT_VERSION = '1.6.0'
 
@@ -292,6 +294,41 @@ export async function startLink($, rt) {
   const { token, source } = await loadToken($, rt)
   await patchStatus($, { hub: rt.hubUrl, adapter: mode, tokenSource: source, loop: token ? 'starting' : 'unpaired' })
   await activateToken($, rt, token, source)
+  scheduleCuentaA($, rt, CUENTA_A_FIRST_MS)
+}
+
+/**
+ * The account-A check (link-cuenta-a.js), out of the start-up path: first after a minute, then every half hour.
+ * Without a hub client yet (unpaired) the round is skipped.
+ * @param {Engine} $ @param {Runtime} rt @param {number} ms
+ */
+function scheduleCuentaA($, rt, ms) {
+  void $.clock.after(ms, async () => {
+    try {
+      const client = rt.client
+      const adapter = rt.adapter
+      if (client && adapter) {
+        await checkCuentaA({
+          offSwitch: () => $.env.get('SIELAY_LINK_CUENTA_A_OFF'),
+          entrypoint: () => $.env.get('CLAUDE_CODE_ENTRYPOINT'),
+          readLogin: () => adapter.claudeLogin(),
+          cuentaA: body => client.cuentaA(body),
+          send: body => client.send(body),
+          session: () => sessionPayload($, rt),
+          // La carpeta del proyecto, no la viva del shell: un `cd` no debe repetir la ALERTA.
+          cwd: () => sessionDir($),
+          setBand: async line => void (await $.state.set(CUENTA_A, line)),
+          setStatus: estado => patchStatus($, { cuentaA: estado }),
+          alerted: { get: address => $.store.get(`cuentaA.alerted.${address}`), set: (address, mark) => $.store.set(`cuentaA.alerted.${address}`, mark) },
+          newId: () => crypto.randomUUID(),
+          now: () => $.clock.now(),
+        })
+      }
+    } catch (err) {
+      $.ui.log(`sielay-link: aviso de la cuenta A falló: ${err instanceof Error ? err.message : String(err)}`)
+    }
+    scheduleCuentaA($, rt, CUENTA_A_EVERY_MS)
+  })
 }
 
 /**

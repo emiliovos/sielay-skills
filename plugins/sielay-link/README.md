@@ -109,6 +109,12 @@ Para que el modelo las use sin preguntarte cada vez, agrégalas a `permissions.a
 { "permissions": { "allow": ["mcp__sielay-link__link_send", "mcp__sielay-link__link_reply", "mcp__sielay-link__link_peers", "mcp__sielay-link__link_read", "mcp__sielay-link__link_build_stage", "mcp__sielay-link__link_watch"] } }
 ```
 
+## Novedades de la 1.34.0
+
+- **Aviso de sesión de trabajo en la cuenta A:** un minuto después de arrancar, y luego cada media hora, la sesión lee su propio login con `claude auth status --json`, saca en memoria la huella de la cuenta (sha256 de orgId y email, la misma del panel de cuentas) y le pregunta al hub si es la cuenta con la letra A. El orgId y el email no se imprimen ni salen de la máquina. Si es la A y la dirección no está exceptuada, sale una línea amarilla en la franja y una sola `ALERTA` a la dirección que diga el hub (coordinador), con la dirección y la carpeta; se repite solo si cambia la cuenta, el destino o la carpeta. El panel (`/link`) muestra el estado de la última vuelta (`cuenta A: …`).
+- **Solo en la terminal:** avisa cuando `CLAUDE_CODE_ENTRYPOINT` es `cli`; los hilos de la app se cubren con las excepciones del hub. `SIELAY_LINK_CUENTA_A_OFF=1` lo apaga en esa máquina. Un hub sin la ruta contesta 404 y la sesión calla.
+- **Para tomarla:** `claude plugin update sielay-link@sielay` y `/reload-plugins` en cada sesión abierta (o reiniciarla), cuando el `ref` del marketplace apunte a esta versión.
+
 ## Novedades de la 1.33.0
 
 - **Modo tablero, con interruptor:** `SIELAY_LINK_QUIET_MAX_MIN=tablero` lleva al tablero los AVANCE sin pregunta y los acuses cortos que no piden nada, también dentro de un turno, y los entrega en un resumen de una línea por mensaje, con su `conversation` completa (ver la tabla de variables). DUDA, DECISIÓN, ALERTA y ENCARGO entran como siempre, aun tras marcas o «Re:». Medido sobre una copia de la DB del 17 al 24-dic: de 5,805 mensajes al coordinador, 3,723 habrían abierto turno (−36 %), antes de sumar la lista de pedidos de abajo.

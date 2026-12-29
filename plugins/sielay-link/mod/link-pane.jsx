@@ -36,7 +36,7 @@ export async function renderPane($, e, rt) {
     <Box flexDirection="column">
       <Text bold>sielay-link · {st?.loop ?? 'iniciando'}</Text>
       {st?.detail ? <Text dimColor>{oneLine(st.detail, 200)}</Text> : null}
-      <Text>Dirección: {oneLine(st?.address ?? '(sin asignar)', 120)} · hub: {st?.hub ?? '—'} · entrega: {st?.adapter ?? '—'}</Text>
+      <Text>Dirección: {oneLine(st?.address ?? '(sin asignar)', 120)} · hub: {st?.hub ?? '—'} · entrega: {st?.adapter ?? '—'}{st?.cuentaA ? ` · cuenta A: ${oneLine(st.cuentaA, 32)}` : ''}</Text>
       {pairing?.phase === 'waiting' ? (
         <Box flexDirection="column" marginTop={1}>
           <Text>Emparejando el slot {pairing.slot}. Código: <Text bold>{oneLine(pairing.user_code, 40)}</Text></Text>

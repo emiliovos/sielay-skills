@@ -197,6 +197,22 @@ export function createDeliveryAdapter($, { helperPath }) {
       }
     },
 
+    /**
+     * This session's own Claude login, from `claude auth status --json`: only orgId and email, kept in
+     * memory for the account fingerprint (link-cuenta-a.js) and never printed. null when it cannot be read.
+     * @returns {Promise<{ orgId: string, email: string } | null>}
+     */
+    async claudeLogin() {
+      try {
+        const r = await $.process.run(['claude', 'auth', 'status', '--json'], { timeoutMs: 20_000 })
+        if (r.exitCode !== 0) return null
+        const d = JSON.parse(r.stdout)
+        return d?.loggedIn === true && typeof d.orgId === 'string' && typeof d.email === 'string' ? { orgId: d.orgId, email: d.email } : null
+      } catch {
+        return null
+      }
+    },
+
     /** @returns {Promise<string|undefined>} the machine's hostname, shown to the approving admin */
     async hostname() {
       try {
