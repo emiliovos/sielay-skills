@@ -21,6 +21,8 @@ export { describeHubError, closedConversationNote, LINK_TOOL_SPECS }
 const MAX_BODY_BYTES = 16 * 1024
 /** The hub's conversation ids are UUIDs. */
 const CONV_ID_LENGTH = 36
+/** Fewer characters than a UUID's first group say too little about which conversation it is. */
+const MIN_CUT_ID = 8
 
 
 /** @param {unknown} raw @returns {string} the address normalized, or '' */
@@ -60,11 +62,26 @@ function isConvId(id) {
 }
 
 /**
+ * The whole id behind one cut when copied, only if a single conversation of this session starts
+ * with it. In any doubt the id comes back as it was given.
+ * @param {string} id
+ * @param {Record<string, string>} known this session's conversations and their peers
+ * @param {string} [peer] when given, the conversation must also be with this address
+ * @returns {string}
+ */
+export function completeConversation(id, known, peer) {
+  if (id.length < MIN_CUT_ID || id.length >= CONV_ID_LENGTH || Object.hasOwn(known, id)) return id
+  const matches = Object.keys(known).filter(k => k.length === CONV_ID_LENGTH && k.startsWith(id))
+  return matches.length === 1 && (peer === undefined || known[matches[0]] === peer) ? matches[0] : id
+}
+
+/**
  * @typedef {{
  *   client: { send: (b: object) => Promise<any>, peers: (o?: { onlineOnly?: boolean }) => Promise<any>, watch?: (b: object) => Promise<any>, closeSession?: (b: object) => Promise<any> } | null,
  *   sessionRepo?: () => Promise<string|null|undefined>,
  *   sessionFrom: () => Promise<Record<string, unknown>>,
  *   conversationPeer: (id: string) => Promise<string|undefined>,
+ *   conversations?: () => Promise<Record<string, string>>,
  *   rememberConversation: (id: string, address: string) => Promise<void>,
  *   newId: () => string,
  *   selfAddress: () => Promise<unknown>,
@@ -171,15 +188,16 @@ export async function runLinkTool(name, input, deps) {
       if (!ADDRESS.test(to)) return { deny: 'La dirección debe ser persona/máquina/sesión (mira link_peers).' }
       if (input.conversation !== undefined && !isConvId(input.conversation)) return { deny: 'conversation no es un id válido.' }
       body.to = to
-      if (input.conversation !== undefined) body.conversation_id = input.conversation
+      if (input.conversation !== undefined) body.conversation_id = completeConversation(input.conversation, (await deps.conversations?.()) ?? {}, to)
     } else {
       if (!isConvId(input.conversation)) return { deny: 'conversation no es un id válido.' }
       // A /clear or a restart empties $.state: without the peer, `to` is left out and the hub
       // resolves the other member of the conversation.
-      const to = await deps.conversationPeer(input.conversation)
-      if (!to && input.conversation.length < CONV_ID_LENGTH) return { deny: truncatedConversation(input.conversation) }
+      const conv = completeConversation(input.conversation, (await deps.conversations?.()) ?? {})
+      const to = await deps.conversationPeer(conv)
+      if (!to && conv.length < CONV_ID_LENGTH) return { deny: truncatedConversation(conv) }
       if (to) body.to = to
-      body.conversation_id = input.conversation
+      body.conversation_id = conv
     }
     sending.conv = typeof body.conversation_id === 'string' ? body.conversation_id : undefined
     sending.to = typeof body.to === 'string' ? body.to : undefined

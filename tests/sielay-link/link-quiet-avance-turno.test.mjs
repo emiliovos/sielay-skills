@@ -46,10 +46,12 @@ test('the inbox mode turns on only with «turno», in any case, with a limit of 
 test('asking something: a question mark, a waking header or its plural, or FINAL anywhere, in any case', () => {
   for (const body of ['AVANCE · ¿sigo con el PR?', 'AVANCE · listo?', 'AVANCE · listo\nDUDA #4 · cuál', 'AVANCE · ALERTA de CI',
     'AVANCE · según la DECISIÓN #9', 'AVANCE · la decision de ayer', 'AVANCE · una duda menor', 'AVANCE · alerta',
-    'AVANCE · quedan dudas', 'AVANCE · 3 ALERTAS en CI', 'AVANCE · dos decisiones', 'AVANCE final · terminado', 'AVANCE · FINAL, todo verde', 'AVANCE: FINAL']) {
+    'AVANCE · quedan dudas', 'AVANCE · 3 ALERTAS en CI', 'AVANCE · dos decisiones', 'AVANCE final · terminado', 'AVANCE · FINAL, todo verde', 'AVANCE: FINAL',
+    'ENCARGO #7 · corre el reporte', 'AVANCE · listo\nENCARGO · sigue con el otro', 'AVANCE · van dos ENCARGOS']) {
     assert.equal(asksSomething(body), true, body)
   }
-  for (const body of ['AVANCE · PR #12 verde, sha abc123', 'AVANCE · ALERTADO al dueño', 'AVANCE · indecisión', 'AVANCE · FINALIZADO el PR', 'AVANCE · dime si sigo']) {
+  for (const body of ['AVANCE · PR #12 verde, sha abc123', 'AVANCE · ALERTADO al dueño', 'AVANCE · indecisión', 'AVANCE · FINALIZADO el PR', 'AVANCE · dime si sigo',
+    'AVANCE · fuera del encargo no toqué nada', 'AVANCE · ENCARGADO avisado']) {
     assert.equal(asksSomething(body), false, body)
   }
   assert.equal(asksSomething(undefined), true, 'not a text: it wakes')
@@ -60,7 +62,7 @@ test('in the inbox mode only an AVANCE that asks nothing waits; everything else 
   assert.equal(isQuiet('AVANCE · PR #12 verde', rule), true)
   for (const body of ['AVANCE · ¿encolo?', 'AVANCE · listo, DUDA #3 abajo', 'AVANCE FINAL · terminado', 'AVANCE final · terminado',
     'AVANCE · FINAL, todo verde', 'AVANCE: FINAL', 'ALERTA · CI rojo',
-    'DUDA #3 · sigo', 'DECISIÓN #9 · sí', 'sin encabezado', '']) {
+    'DUDA #3 · sigo', 'DECISIÓN #9 · sí', 'ENCARGO #7 · corre el reporte', 'AVANCE · listo, va ENCARGO #7', 'sin encabezado', '']) {
     assert.equal(isQuiet(body, rule), false, body)
   }
 })
