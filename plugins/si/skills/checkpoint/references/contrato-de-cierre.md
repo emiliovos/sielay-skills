@@ -73,7 +73,7 @@ Ejemplo (repo que cierra en un solo archivo y trabaja en main):
 - **Rutas de solo lectura** (las que el `CLAUDE.md` marque así, o cualquier carpeta fuera del repo que no sea tuya) **nunca se escriben**, aunque sean "el plan activo".
 - **Publicar no es pushear:** si el repo publica con un script propio (p.ej. `deploy/publicar.sh`) o con un deploy, checkpoint **nunca lo corre**. Solo lo menciona en el handoff como paso pendiente del usuario.
 - **Excepción que no existe:** si una excepción de `Push` nombra un repo que no está en este host, dilo; no adivines a cuál se refería.
-- **Modo `continuar`:** el contrato se resuelve igual, pero solo se usa para saber dónde está el repo y su flujo; `continuar` no escribe estado ni docs, no pushea y deja el handoff en pantalla (ver el SKILL.md). El reporte (Paso 6) sí corre: es lo único que escribe.
+- **Modo `continuar`:** el contrato se resuelve igual, pero solo se usa para saber dónde está el repo y su flujo; `continuar` no escribe estado ni docs y no pushea. Escribe el handoff en `~/handoffs/<sesion>.md` (con su puntero) y el reporte (Paso 6), y en pantalla deja solo la línea para pegar (ver el SKILL.md).
 - **El reporte solo agrega.** Nunca reescribe ni borra bloques anteriores, y se escribe solo con `scripts/reporte.mjs`. El script redacta secretos con las mismas reglas que el inventario y conserva los nombres legibles largos (build_id, ramas); una frase larga solo en minúsculas con guiones no se redacta, así que no se anotan contraseñas en el reporte.
 
 ## Wiki

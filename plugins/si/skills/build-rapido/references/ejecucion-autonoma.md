@@ -18,7 +18,8 @@ En `main directo` el aislamiento por worktree y el orden de integración se mant
   - la tarea;
   - las rutas absolutas del contrato y del plan;
   - qué archivos leer y cuáles puede tocar;
-  - los criterios de aceptación y los guardarraíles;
+  - los criterios de aceptación, numerados, y los guardarraíles;
+  - si el trabajo lee texto libre (frases, marcas, fechas), de 5 a 10 frases reales de la fuente como casos, con negativos: las que se parecen y no deben contar;
   - qué cifras reportar;
   - dónde dejar borradores, prototipos y logs: un directorio desechable propio, fuera del repo, que reporta al terminar;
   - "no mergees, no empujes a main";

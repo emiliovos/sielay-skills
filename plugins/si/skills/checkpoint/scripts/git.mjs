@@ -47,7 +47,7 @@ export function estadoGit(repo, run = ejecutar) {
     rama: rama.ok ? rama.salida.trim() : null,
     estado_ok: estado.ok,
     sucio: sucio.slice(0, MAX_SUCIO),
-    sucio_total: sucio.length,
+    sucio_total: estado.ok ? sucio.length : null,
     adelante,
     sin_upstream: sinUpstream,
     worktrees: wt.ok ? parseWorktrees(wt.salida) : [],

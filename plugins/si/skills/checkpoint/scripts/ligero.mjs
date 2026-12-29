@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { correr } from './entorno-vivo.mjs';
 import { ejecutar } from './git.mjs';
 import { agregarAlArchivo, reportar } from './reporte.mjs';
+import { SIN_COMANDO } from './procesos.mjs';
 
 const USO = 'uso: ligero.mjs --terminal <nombre> --encargo-cerrado [--repo <ruta>]... [--descriptor <CLAUDE.md>] [--ahora <ISO>] < cuerpo.md';
 const NOMBRE = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
@@ -53,7 +54,9 @@ export function motivosAbierto(estado, { run = ejecutar } = {}) {
   if (!estado.claude) m.push('no se identificó el proceso de claude');
   if (estado.procesos === null || estado.procesos === undefined) m.push('sin inventario de procesos');
   for (const p of estado.procesos ?? []) {
-    if (p.tipo === 'otro' || (STATUS_LINE.test(p.comando) && p.edad_s <= STATUS_LINE_MAX_S)) continue;
+    // Un líder de grupo sin comando legible puede ser una tarea viva: cuenta como abierto.
+    const ilegible = p.comando === SIN_COMANDO && p.pgid === p.pid;
+    if ((p.tipo === 'otro' && !ilegible) || (STATUS_LINE.test(p.comando) && p.edad_s <= STATUS_LINE_MAX_S)) continue;
     m.push(`proceso vivo: pid ${p.pid} ${p.comando}`);
   }
   if (!estado.git?.length) m.push('sin estado de git');
@@ -73,24 +76,46 @@ export function motivosAbierto(estado, { run = ejecutar } = {}) {
   return m;
 }
 
+const MARCA_LIGERO = ' · sin trabajo abierto (checkpoint ligero)';
+
+// Una ruta con espacios va entre «»: así se distingue de un texto que alguien agregó al renglón.
+const citar = (ruta) => (/\s/.test(ruta) ? `«${ruta}»` : ruta);
+
 export function textoHandoff({ terminal, ahora, reporte, git }) {
-  const ramas = git.map((g) => `${g.repo} ${g.rama}`).join(', ');
+  const ramas = git.map((g) => `${citar(g.repo)} ${g.rama}`).join(', ');
   return [
-    `# ${terminal} · sin trabajo abierto (checkpoint ligero)`,
-    `Nada que retomar: espera encargo nuevo. Reporte: ${reporte}. Git limpio: ${ramas}.`,
+    `# ${terminal}${MARCA_LIGERO}`,
+    `Nada que retomar: espera encargo nuevo. Reporte: ${citar(reporte)}. Git limpio: ${ramas}.`,
     `## ENTORNO VIVO (${ahora})`,
     '',
   ].join('\n');
 }
 
-// El handoff anterior queda como <terminal>.anterior.md: si el cierre fue un error, se recupera.
+const REPO_Y_RAMA = '(?:«[^»\\n]+»|(?:[A-Za-z]:)?[\\\\/]\\S*) \\S+';
+const PLANTILLA = new RegExp([
+  '^# [A-Za-z0-9][A-Za-z0-9._-]* · sin trabajo abierto \\(checkpoint ligero\\)',
+  `Nada que retomar: espera encargo nuevo\\. Reporte: (?:«[^»\\n]+»|\\S+)\\. Git limpio: (?:${REPO_Y_RAMA}(?:, ${REPO_Y_RAMA})*)?\\.`,
+  '## ENTORNO VIVO \\(\\S+\\)$',
+].join('\\n'));
+
+// Vacío, o la plantilla de textoHandoff sin nada agregado. Con solo el título no basta: puede haber trabajo nuevo.
+function sinNadaQueRecuperar(texto) {
+  const t = texto.replace(/\r\n/g, '\n').trim();
+  return t === '' || PLANTILLA.test(t);
+}
+
+// El handoff anterior queda como <terminal>.anterior.md: si el cierre fue un error, se recupera. Uno que no tiene nada que
+// recuperar no reemplaza al respaldo que haya.
 export function dejarHandoff({ terminal, texto, home }) {
   const dir = path.join(home, 'handoffs');
   fs.mkdirSync(dir, { recursive: true });
   const ruta = path.join(dir, `${terminal}.md`);
   const nuevo = `${ruta}.${process.pid}.tmp`;
   fs.writeFileSync(nuevo, texto, { mode: 0o600, flag: 'wx' });
-  if (fs.existsSync(ruta)) fs.renameSync(ruta, path.join(dir, `${terminal}.anterior.md`));
+  const anterior = path.join(dir, `${terminal}.anterior.md`);
+  if (fs.existsSync(ruta)) {
+    if (!sinNadaQueRecuperar(fs.readFileSync(ruta, 'utf8')) || !fs.existsSync(anterior)) fs.renameSync(ruta, anterior);
+  }
   fs.renameSync(nuevo, ruta);
   return ruta;
 }

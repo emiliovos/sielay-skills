@@ -44,16 +44,21 @@ Sirve para las áreas que dependen de documentación externa: dependencias y ver
 - **Ruta AgentKit:** el canal es `/ak:docs-seeker`, que ya usa Context7. No se combina con la cascada.
 - **Ruta nativa, o si `/ak:docs-seeker` no está en el catálogo:** usa el primer escalón de esta cascada que funcione.
   1. **MCP:** si la sesión expone las herramientas `resolve-library-id` y `query-docs` (con cualquier prefijo), resuelve primero el id de la librería y luego consulta con ese id y la pregunta.
-  2. **REST v2** con `curl`. La key va en el header solo si existe:
+  2. **REST v2** con `curl`. La key va en el header solo si existe, y entra por la entrada estándar (`curl --config -`): como argumento la vería cualquiera en `ps`.
      ```bash
      test -n "${CONTEXT7_API_KEY:-}" && echo con-key || echo sin-key
-     auth=(); test -n "${CONTEXT7_API_KEY:-}" && auth=(-H "Authorization: Bearer ${CONTEXT7_API_KEY}")
-     curl -sS --get 'https://context7.com/api/v2/libs/search' \
+     c7() {
+       local k=${CONTEXT7_API_KEY:-}
+       case $k in *$'\n'*|*$'\r'*) echo 'CONTEXT7_API_KEY trae un salto de línea: corrígela' >&2; return 2 ;; esac
+       k=${k//\\/\\\\}; k=${k//\"/\\\"}
+       { test -z "$k" || printf 'header = "Authorization: Bearer %s"\n' "$k"; } | curl --config - "$@"
+     }
+     c7 -sS --get 'https://context7.com/api/v2/libs/search' \
        --data-urlencode 'libraryName=<librería>' --data-urlencode 'query=<pregunta>' \
-       "${auth[@]}" -w '\n%{http_code}\n'
-     curl -sS --get 'https://context7.com/api/v2/context' \
+       -w '\n%{http_code}\n'
+     c7 -sS --get 'https://context7.com/api/v2/context' \
        --data-urlencode 'libraryId=<id>' --data-urlencode 'query=<pregunta>' --data-urlencode 'type=txt' \
-       "${auth[@]}" -w '\n%{http_code}\n'
+       -w '\n%{http_code}\n'
      ```
      Códigos:
      - `200`: la respuesta es el dato.

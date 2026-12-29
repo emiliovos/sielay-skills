@@ -8,6 +8,8 @@ import { createRequire } from 'node:module';
 
 export const DIR = join(process.env.XDG_CACHE_HOME || join(homedir(), '.cache'), 'si-build-auto', 'corte');
 const VIGENCIA_MS = 24 * 3600 * 1000;
+// Una limpieza con reintentos termina en minutos; pasada una hora, el handoff ya no dice dónde va el trabajo.
+const VIGENCIA_LISTO_MS = 3600 * 1000;
 const UMBRAL_POR_OMISION = 110000;
 const GANCHO_DEL_REPO = join('.claude', 'hooks', 'corte-unico-contexto.cjs');
 
@@ -57,6 +59,21 @@ export function buildActivo(sesion, { refrescar = false } = {}) {
   if (m.pane && m.pane !== idPane()) return null;
   if (refrescar) escribir(f, { ...m, desde: Date.now() });
   return m.build_id;
+}
+
+// Lo que guarda `--listo`: el handoff, cuándo se marcó, y de qué sesión y pane es.
+export const marcaListo = (sesion, handoff) => ({ listo: handoff, listo_desde: Date.now(), listo_sesion: sesion || null, listo_pane: idPane() });
+
+// Por qué el handoff marcado con `--listo` ya no sirve para limpiar esta terminal, o null si
+// sirve. El archivo va por id de pane y tmux los reusa: sin esto, el handoff de otra sesión
+// limpiaría la que ahora ocupa ese pane.
+export function listoCaduco(st, sesion) {
+  const edad = Date.now() - st.listo_desde; // sin fecha da NaN y una fecha futura da negativo: ninguna sirve
+  if (!(edad >= 0 && edad < VIGENCIA_LISTO_MS)) return 'venció';
+  if (st.listo_sesion && sesion && st.listo_sesion !== sesion) return 'es de otra sesión';
+  const pane = st.listo_pane && idPane(); // null: tmux no contestó, y eso no dice que sea otro
+  if (pane && pane !== st.listo_pane) return 'es de otro pane';
+  return null;
 }
 
 // El gancho de corte del repo: en la carpeta del proyecto o, desde la terminal, en la más

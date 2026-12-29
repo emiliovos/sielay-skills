@@ -2,7 +2,7 @@
 // Inventario vivo de una sesión de Claude Code para el handoff: procesos que
 // cuelgan del claude propio, otras sesiones, estado git y fuentes del
 // descriptor. Solo lee; lo único que mata es --detener <pid>.
-// Salida: 0 limpio, 2 hay muertos/huérfanos/duplicados, 1 error.
+// Salida: 0 limpio, 2 hay muertos/huérfanos/duplicados o algo que no se pudo comparar, 1 error.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -126,7 +126,8 @@ export async function correr(argv, deps = {}) {
   if (tabla === null) r.nota = 'sin inventario de procesos en esta plataforma';
   let codigo = 0;
   if (handoff) {
-    r.verificacion = verificar({ filas: handoff.filas, desde, tabla, procesos: lista, claudePid, aprobaciones: handoff.aprobaciones });
+    r.verificacion = verificar({ filas: handoff.filas, desde, tabla, procesos: lista, claudePid,
+      bloque: handoff.bloque, ilegibles: handoff.ilegibles, aprobaciones: handoff.aprobaciones });
     if (hayHallazgos(r.verificacion)) codigo = 2;
   }
   return { codigo, out: o.json ? JSON.stringify(r, null, 2) : renderMarkdown(r) };

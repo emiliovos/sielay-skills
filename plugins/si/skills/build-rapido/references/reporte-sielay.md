@@ -68,7 +68,7 @@ Cada vez que el build espera algo, manda `waiting` junto con el estado:
 ```
 - `waiting_approval` → siempre `on: "you"`. `blocked` → `on` según a quién o qué se espera: `you` (decisión o guardarraíl), `terminal` (otra sesión), `pr`, `ci`, `external` o `error` (solo una falla real).
 - Al volver a `running` manda `waiting: null`. Al cerrar con `done` el servidor lo borra.
-- Límites: `on` obligatorio; `who` máximo 120; `what` y `next` máximo 160; `href` máximo 300, solo `https:` o ruta relativa. Sin secretos.
+- Límites: `on` obligatorio; `who` máximo 120; `what` y `next` máximo 160; `href` máximo 300, solo `https:` o ruta desde la raíz de la app (`/builds/…`). Sin secretos.
 - Un plugin que no conoce el campo lo rechaza: repite la llamada sin él y no lo vuelvas a mandar en ese build.
 
 ## `flow`

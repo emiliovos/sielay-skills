@@ -30,7 +30,7 @@ function linea(lineas, nombre) {
   if (hits.length > 1) throw new Error(`la línea ${nombre} aparece dos veces`);
   return hits[0] ? hits[0][1] : null;
 }
-// «<ruta>; corte HH:MM <zona>» → { ruta, corte, zona }
+// «<ruta>; corte HH:MM <zona>; fuera de <host>: link <dirección>» → { ruta, corte, zona, fuera }
 const CORTE = /^corte\s+(\d{1,2}):(\d{2})(?:\s+([A-Za-z_]+(?:\/[A-Za-z_+-]+)+|UTC))?(?:\s.*)?$/;
 export function parteDe(valor) {
   if (valor === null) return null;
@@ -38,6 +38,12 @@ export function parteDe(valor) {
   if (!ruta || ruta.toLowerCase() === 'no') return null;
   const r = { ruta };
   for (const p of resto) {
+    if (/^fuera de\b/i.test(p)) {
+      const f = /^fuera de\s+([A-Za-z0-9-]+):\s*link\s+(\S+)$/i.exec(p);
+      if (!f || r.fuera) throw new Error(`parte de Reporte que no se entiende: «${p}»`);
+      r.fuera = { host: f[1], link: f[2] };
+      continue;
+    }
     if (!/^corte\b/i.test(p)) continue;
     const m = CORTE.exec(p);
     if (!m || Number(m[1]) > 23 || Number(m[2]) > 59) throw new Error(`parte de corte que no se entiende: «${p}»`);
@@ -124,14 +130,16 @@ function yaEsta(ruta, clave) {
 // Una sola línea sin caracteres de control ni secuencias ANSI, recortada.
 const limpiar = (s, max) => String(s ?? '').replace(/\u001b\[[0-9;]*[A-Za-z]/g, '').replace(/[\p{Cc}\p{Cf}]+/gu, ' ').trim().slice(0, max);
 
-export const CLAVE = /^[\w.:@/-]{1,200}$/;
+// Los sufijos de cierre: la clave abierta no lleva ninguno.
+const CIERRE = /(?::(?:arreglo|remedio))+$/;
+export const CLAVE = /^[\w.:#@/-]{1,200}$/;
 export function lineaArreglo(a, ahoraMs) {
-  if (typeof a?.clave !== 'string' || !CLAVE.test(a.clave)) throw new Error('clave inválida: usa [A-Za-z0-9_.:@/-], de 1 a 200');
+  if (typeof a?.clave !== 'string' || !CLAVE.test(a.clave)) throw new Error('clave inválida: usa [A-Za-z0-9_.:#@/-], de 1 a 200');
   const tipo = a.tipo === undefined ? 'otro' : String(a.tipo);
   if (!/^[\w-]{1,40}$/.test(tipo)) throw new Error('tipo inválido');
   const o = {
     ts: new Date(ahoraMs).toISOString(), fuente: TERMINAL, tipo, modo: modoDe(a.modo, tipo),
-    clave: `${a.clave.replace(/:arreglo$/, '')}:arreglo`,
+    clave: `${a.clave.replace(CIERRE, '')}:arreglo`,
     que: limpiar(a.que, MAX.que), donde: limpiar(a.donde, MAX.donde), porque: limpiar(a.porque, MAX.porque),
     causa: 'probada', arreglado: true, como: limpiar(a.como, MAX.como) || null, evidencia: limpiar(a.evidencia, MAX.evidencia) || null,
   };
@@ -142,7 +150,7 @@ export function lineaArreglo(a, ahoraMs) {
 export function lineaDocDrift(a, ahoraMs) {
   const base = typeof a?.clave === 'string' ? a.clave.replace(/^doc_drift:/, '') : '';
   const clave = `doc_drift:${base}`;
-  if (!base || base.endsWith(':arreglo') || !CLAVE.test(clave)) throw new Error('clave inválida: usa [A-Za-z0-9_.:@/-], hasta 200, sin :arreglo');
+  if (!base || CIERRE.test(base) || !CLAVE.test(clave)) throw new Error('clave inválida: usa [A-Za-z0-9_.:#@/-], hasta 200, sin :arreglo ni :remedio');
   const o = {
     ts: new Date(ahoraMs).toISOString(), fuente: TERMINAL, tipo: 'doc_drift', modo: MODO_DE_TIPO.doc_drift, clave,
     que: limpiar(a.que, MAX.que), donde: limpiar(a.donde, MAX.donde), porque: limpiar(a.porque, MAX.porque),
@@ -191,8 +199,14 @@ function main() {
     console.log(agregada ? `agregada: ${rutas.bitacora}` : 'ya estaba');
   } else if (cmd === 'reporte') {
     if (!rutas.reporte) throw new Error('el CLAUDE.md no declara «Reporte»: no hay dónde dejar el bloque');
-    const zona = parteDe(linea(seccion(desc), 'Reporte'))?.zona;
-    agregar(rutas.reporte, bloque(fs.readFileSync(0, 'utf8'), a.build, ahoraMs, zona), home);
+    const { zona, fuera } = parteDe(linea(seccion(desc), 'Reporte'));
+    const texto = bloque(fs.readFileSync(0, 'utf8'), a.build, ahoraMs, zona);
+    // En otro host el archivo no es de aquí: no se escribe, se entrega el bloque para mandarlo.
+    if (fuera && os.hostname().split('.')[0].toLowerCase() !== fuera.host.toLowerCase()) {
+      console.log(`link: ${fuera.link} (no se escribió nada: manda este bloque por mensajería entre sesiones a esa dirección)\n\n${texto}`);
+      return;
+    }
+    agregar(rutas.reporte, texto, home);
     console.log(`agregado: ${rutas.reporte}`);
   } else throw new Error('uso: bitacora.mjs ruta|arreglo|doc-drift|reporte [--opcion valor]…');
 }

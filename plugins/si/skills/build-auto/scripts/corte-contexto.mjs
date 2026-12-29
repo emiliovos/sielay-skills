@@ -15,7 +15,7 @@ import { join, dirname } from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { measure, findTranscript } from './medir-contexto.mjs';
-import { leer, escribir, bitacora, clave, archivoActivo, archivoEstado, idPane, buildActivo, scriptDelGancho, conControl, umbralDeCorte } from './corte-estado.mjs';
+import { leer, escribir, bitacora, clave, archivoActivo, archivoEstado, idPane, buildActivo, marcaListo, listoCaduco, scriptDelGancho, conControl, umbralDeCorte } from './corte-estado.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const RE_AVISO = 20000; // vuelve a pedir el corte solo si el contexto creció esto desde el último aviso
@@ -74,7 +74,15 @@ function gancho() {
   const buildId = buildActivo(sesion, { refrescar: enStop });
   if (!buildId) return;
   const fs = archivoEstado(sesion);
-  const st = leer(fs) || {};
+  let st = leer(fs) || {};
+
+  // Con el estado borrado, el corte se vuelve a pedir si esta sesión lo necesita.
+  const caduco = st.listo && listoCaduco(st, sesion);
+  if (caduco) {
+    rmSync(fs, { force: true });
+    bitacora('listo-descartado', { sesion, build: buildId, handoff: st.listo, motivo: caduco });
+    st = {};
+  }
 
   if (st.listo) {
     if (!enStop || !process.env.TMUX_PANE) return;
@@ -111,18 +119,21 @@ function cli(args) {
   if (op === '--activar') {
     exige(/^[a-z0-9][a-z0-9._-]{2,79}$/.test(valor || ''), '--activar pide el build_id');
     exige(sesion || process.env.TMUX_PANE, 'sin CLAUDE_CODE_SESSION_ID ni TMUX_PANE no sé qué sesión activar');
+    rmSync(archivoEstado(sesion), { force: true }); // un build no hereda el corte del anterior
     escribir(archivoActivo(sesion), { build_id: valor, desde: Date.now(), pane: idPane() });
   } else if (op === '--desactivar') {
     rmSync(archivoActivo(sesion), { force: true });
+    rmSync(archivoEstado(sesion), { force: true });
   } else if (op === '--listo') {
     exige(sesion || process.env.TMUX_PANE, 'sin CLAUDE_CODE_SESSION_ID ni TMUX_PANE');
     exige(valor && !conControl(valor), 'la ruta del handoff trae caracteres de control');
     exige(existsSync(valor) && readFileSync(valor, 'utf8').trim(), `el handoff ${valor} no existe o está vacío`);
-    escribir(archivoEstado(sesion), { ...(leer(archivoEstado(sesion)) || {}), listo: valor });
+    escribir(archivoEstado(sesion), { ...(leer(archivoEstado(sesion)) || {}), ...marcaListo(sesion, valor) });
   } else if (op !== '--estado') {
     exige(false, `argumento desconocido: ${op}`);
   }
   const script = scriptDelGancho();
+  const st = leer(archivoEstado(sesion));
   console.log(JSON.stringify({
     build_id: buildActivo(sesion),
     clave: clave(sesion),
@@ -130,7 +141,7 @@ function cli(args) {
     script,
     umbral: umbralDeCorte(sesion),
     tmux: Boolean(process.env.TMUX_PANE),
-    listo: leer(archivoEstado(sesion))?.listo ?? null,
+    listo: st?.listo && !listoCaduco(st, sesion) ? st.listo : null,
   }));
 }
 

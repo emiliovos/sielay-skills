@@ -8,7 +8,7 @@ keywords: [cierre, terminal, handoff, reporte, coordinador]
 metadata:
   category: workflow
   example: "/checkpoint-terminal --terminal obrera-3 --repo ~/mi-repo"
-  deps: "La skill checkpoint del mismo plugin, porque usa sus scripts. git configurado; gh opcional para ver PRs."
+  deps: "La skill checkpoint del mismo plugin, porque usa sus scripts. git configurado y gh autenticado: sin él no puede consultar los PRs y no cierra."
   installs: []
   risk: none
   version: "1.1.0"

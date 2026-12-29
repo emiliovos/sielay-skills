@@ -8,7 +8,7 @@ Sigue el procedimiento de deploy que declare el repo y que quedó fijado en el p
 1. **Integración nueva:** pruébala primero aislada, con la base de datos en memoria o temporal y un archivo de entorno de prueba (permisos 600, borrado después). Si el proyecto usa contenedores, hazlo en un contenedor desechable de la imagen (*si aplica*).
 2. **Migraciones:** pruébalas en una base de datos vacía y en una **copia del backup de producción**, nunca en la base real. La copia vive en un entorno desechable del mismo host (contenedor o directorio temporal), se borra al terminar y nunca se commitea ni se sube a otro lado: puede tener datos personales.
 3. **Backup justo antes** del deploy, con chequeo de integridad. No vale uno tomado antes: los datos cambian en el camino. Si el backup o su chequeo fallan, no se publica.
-4. **Sello:** verifica que el commit a publicar pasó la compuerta (en `main directo`, la constancia de la punta). Sin sello no se publica.
+4. **Sello:** solo si el repo trae compuerta: verifica que el commit a publicar la pasó (en `main directo`, la constancia de la punta). Sin compuerta no hay sello que pedir.
 5. **Build sin caché** cuando hay paquetes de sistema o archivos nuevos (*si aplica*).
 
 ## Prueba de humo después
