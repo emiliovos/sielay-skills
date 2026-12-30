@@ -109,6 +109,12 @@ Para que el modelo las use sin preguntarte cada vez, agrégalas a `permissions.a
 { "permissions": { "allow": ["mcp__sielay-link__link_send", "mcp__sielay-link__link_reply", "mcp__sielay-link__link_peers", "mcp__sielay-link__link_read", "mcp__sielay-link__link_build_stage", "mcp__sielay-link__link_watch"] } }
 ```
 
+## Novedades de la 1.36.0
+
+- **El estado del turno, apagado por defecto:** el plugin distingue «terminó su turno» (inactiva 120 s tras un Stop sin tareas en segundo plano ni crons) y «espera respuesta» (un permiso, una entrada o un diálogo abierto durante 30 s) de una pausa. Solo lo manda en el sondeo, como `turn_state` (`finished` o `waiting`, con la hora en que empezó), si la respuesta del hub dice `turn_state_wanted: true`, lo que el hub hace solo cuando el dueño de la sesión lo aceptó. Nunca lleva texto, carpeta ni pregunta. Sin un hub que lo pida, no sale nada nuevo.
+- **Límites conocidos:** una pregunta escrita en el texto del turno, sin diálogo, se ve como «terminó su turno». Un servidor de desarrollo o un cron que sigue vivo cuenta como pausa y no avisa. Un turno cortado con Esc no da aviso.
+- **Para tomarla:** `claude plugin update sielay-link@sielay` y `/reload-plugins` en cada sesión abierta (o reiniciarla), cuando el `ref` del marketplace apunte a esta versión.
+
 ## Novedades de la 1.35.0
 
 - **El hub distingue un aviso retenido de uno entregado:** un mensaje que espera el siguiente turno se confirma `quiet_held` y, al entrar, `injected`. El ack `quiet_held` requiere el hub con el soporte de `ack_outcomes` desplegado; sin él, el plugin se porta como antes (confirma `injected` al retener).

@@ -66,11 +66,12 @@ export function settleAcks(acks, quietAck) {
  *   onStatus?: (status: LoopStatus, detail: string|undefined, code: LoopCode) => Promise<void> | void,
  *   onSession?: (session: { id?: string, address?: string, name_assigned?: string }) => Promise<void> | void,
  *   onPolled?: (sent: { instance_id: string } & Record<string, unknown>) => Promise<void> | void,
+ *   onAnswer?: (data: any) => void,
  *   now?: () => number | Promise<number>,
  *   clientInfo?: () => Promise<Record<string, unknown>|null>,
  * }} deps
  */
-export function createPollLoop({ schedule, getClient, buildSession, handler, isOff, onUnauthorized = async () => false, onStatus = () => {}, onSession = () => {}, onPolled = () => {}, now = () => Date.now(), clientInfo = async () => null }) {
+export function createPollLoop({ schedule, getClient, buildSession, handler, isOff, onUnauthorized = async () => false, onStatus = () => {}, onSession = () => {}, onPolled = () => {}, onAnswer = () => {}, now = () => Date.now(), clientInfo = async () => null }) {
   /** @type {Ack[]} */
   let pendingAcks = []
   /** Whether the last answer listed `quiet_held` among its `ack_outcomes`. */
@@ -131,6 +132,7 @@ export function createPollLoop({ schedule, getClient, buildSession, handler, isO
       }
       failures = 0
       quietAck = Array.isArray(data?.ack_outcomes) && data.ack_outcomes.includes('quiet_held')
+      if (current()) onAnswer(data)
       if (data?.session && current()) await onSession(data.session)
       pendingAcks.push(...(await handler.handlePoll(session.instance_id, data ?? {})), ...(handler.takeReleased?.() ?? []))
       try {

@@ -13,6 +13,7 @@ import { PROMPT_FALLBACK_CONTEXT } from './link-inbound-framing.js'
 import { discoveryFor, unreadLine } from './link-discovery-context.js'
 import { endOnClose } from './link-session-end.js'
 import { carryModeOnClear, restoreModeCarry } from './link-mode-carry.js'
+import { recordPrompt, recordSessionState, recordStop, recordTurnStart } from './link-turn-state.js'
 import { renderBand } from './link-band.jsx'
 import { renderPane } from './link-pane.jsx'
 import { renderSendCall, renderSendAnswer, renderInbound } from './link-render-rows.jsx'
@@ -134,10 +135,17 @@ export function register(on, options) {
   }).catch(passThrough)
   on('classic.Stop', async ($, e, next) => {
     await recordModeSample($, e, 'Stop')
+    await recordStop($, e)
+    return next(e)
+  }).catch(passThrough)
+  // Busy, waiting on the person or idle: what link-turn-state.js reads.
+  on('session.state', async ($, e, next) => {
+    await recordSessionState($, e)
     return next(e)
   }).catch(passThrough)
   // What a quiet message waits for. Only the main loop: a subagent's turn cannot read it.
   on('turn.start', async ($, e, next) => {
+    await recordTurnStart($, e)
     if (!e.agentId) {
       rt.turnRunning = true
       await rt.handler?.onTurnStart()
@@ -190,6 +198,7 @@ export function register(on, options) {
   // The conversation is marked only once the prompt entered with the line: a
   // prompt another hook drops (or that fails) leaves it for the next one.
   on('prompt.submit', async ($, e, next) => {
+    await recordPrompt($, e)
     const ownPrompt = e.origin?.kind === 'plugin' && e.origin.name === $.plugin.name
     if (ownPrompt) return next({ ...e, context: [...(e.context ?? []), PROMPT_FALLBACK_CONTEXT] })
     if (e.command !== undefined) return next(e)
