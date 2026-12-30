@@ -167,10 +167,48 @@ test('pollTurnState marks a finished as sent; a non-person turn then holds the n
   assert.equal(await pollTurnState($), undefined)
 })
 
-test('a slash command is not a turn of the person', async () => {
-  const { $, m } = fake$()
-  await recordPrompt($, { command: 'link' })
-  assert.equal(m.get('turnState'), undefined)
+/** A quiet main turn: prompt (when given), turn start, quiet Stop, then idle. */
+async function quietTurn($, clock, t, prompt) {
+  if (prompt) { clock.t = t; await recordPrompt($, prompt) }
+  clock.t = t + 1 * S; await recordTurnStart($, {})
+  clock.t = t + 2 * S; await recordStop($, { background_tasks: [], session_crons: [] })
+  clock.t = t + 3 * S; await recordSessionState($, { status: 'idle' })
+}
+
+test('a skill called with a slash is a turn of the person: after a finished, it works, ends and is reported again', async () => {
+  const { $, clock } = fake$()
+  await quietTurn($, clock, 1 * S, { origin: { kind: 'composer' } })
+  clock.t = 200 * S
+  assert.equal((await pollTurnState($))?.state, 'finished')
+  await quietTurn($, clock, 300 * S, { command: 'si:checkpoint', origin: { kind: 'composer' } })
+  clock.t = 600 * S
+  assert.deepEqual(await pollTurnState($), { state: 'finished', since: new Date(303 * S).toISOString() })
+})
+
+test('a prompt another hook discarded starts no turn: a later plugin turn does not count as the person', async () => {
+  const { $, clock } = fake$()
+  await quietTurn($, clock, 1 * S, {})
+  clock.t = 200 * S
+  assert.equal((await pollTurnState($))?.state, 'finished')
+  // typed, but no turn.start follows it
+  clock.t = 300 * S; await recordPrompt($, { origin: { kind: 'composer' } })
+  // a link message runs a turn a minute later
+  await quietTurn($, clock, 360 * S, { origin: { kind: 'plugin', name: 'sielay-link' } })
+  clock.t = 700 * S
+  assert.equal(await pollTurnState($), undefined)
+})
+
+test('a turn start and a session.state landing together keep both fields', async () => {
+  const { $, clock, m } = fake$()
+  const get = $.state.get
+  // a slow read: without one write at a time, the second write drops the first's field
+  $.state.get = async ref => { await new Promise(r => setImmediate(r)); return get(ref) }
+  clock.t = 10 * S
+  await Promise.all([recordTurnStart($, {}), recordSessionState($, { status: 'busy' }), recordStop($, { background_tasks: [], session_crons: [] })])
+  const rec = m.get('turnState')
+  assert.equal(rec.turnStartAt, 10 * S)
+  assert.equal(rec.status.status, 'busy')
+  assert.equal(rec.stop.quiet, true)
 })
 
 test('a session.state without a status is ignored', async () => {
@@ -202,4 +240,23 @@ test('the poll loop hands every answer to onAnswer, so a hub can turn the field 
   }
   loop.stop()
   assert.deepEqual(seen, [true, false])
+})
+
+test('the runtime takes every poll answer anew and a new token turns the field off', async () => {
+  const { createRuntime, applyPollAnswer, activateToken } = await import('../../plugins/sielay-link/mod/link-runtime.js')
+  const rt = createRuntime({})
+  assert.equal(rt.turnStateWanted, false)
+  applyPollAnswer(rt, { turn_state_wanted: true })
+  assert.equal(rt.turnStateWanted, true)
+  applyPollAnswer(rt, {})
+  assert.equal(rt.turnStateWanted, false)
+  applyPollAnswer(rt, { turn_state_wanted: 'yes' })
+  assert.equal(rt.turnStateWanted, false)
+  applyPollAnswer(rt, null)
+  assert.equal(rt.turnStateWanted, false)
+  applyPollAnswer(rt, { turn_state_wanted: true })
+  rt.hubUrl = 'https://sielay.cloud'
+  const { $ } = fake$()
+  await activateToken($, rt, 'tok-2', 'pairing')
+  assert.equal(rt.turnStateWanted, false)
 })
