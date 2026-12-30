@@ -131,6 +131,8 @@ declare module 'claude-code' {
       build: LinkBuildState | null
       /** The band line of the account-A check (link-cuenta-a.js), or null. */
       cuentaA: string | null
+      /** What link-turn-state.js reads to tell a finished turn or a wait on the person from a pause. */
+      turnState: import('../mod/link-turn-state.js').TurnRecord
     }
   }
 }

@@ -10,6 +10,7 @@ import { createThreads, recordInbound } from './link-threads.js'
 import { createPollLoop } from './link-poll-loop.js'
 import { parseQuietRule } from './link-quiet-hold.js'
 import { createPairingFlow } from './link-pairing.js'
+import { pollTurnState, turnStateWantedBy } from './link-turn-state.js'
 import { buildSessionPayload, readMode, sessionDir } from './link-session-payload.js'
 import { PANE_ID } from './link-state-refs.js'
 import { CUENTA_A_EVERY_MS, CUENTA_A_FIRST_MS, checkCuentaA } from './link-cuenta-a.js'
@@ -78,10 +79,21 @@ export function createRuntime(options) {
     turnRunning: false,
     /** `self.address_prefix` from the last peers answer that carried it; memory only. */
     addressPrefix: /** @type {string|null} */ (null),
+    /** The last poll answer said `turn_state_wanted: true` (the owner accepted it, link-turn-state.js); memory only, off until a hub says so. */
+    turnStateWanted: false,
   }
 }
 
 /** @typedef {ReturnType<typeof createRuntime>} Runtime */
+
+/**
+ * Every poll answer sets the turn-state switch anew (link-turn-state.js): an answer
+ * without `turn_state_wanted: true` turns it off, it never only turns it on.
+ * @param {Runtime} rt @param {unknown} data
+ */
+export function applyPollAnswer(rt, data) {
+  rt.turnStateWanted = turnStateWantedBy(data)
+}
 
 /** @param {Engine} $ @param {Partial<LinkStatus>} patch */
 export async function patchStatus($, patch) {
@@ -178,6 +190,8 @@ export async function activateToken($, rt, token, source) {
   }
   rt.token = token
   rt.tokenSource = source
+  // another token may be another owner, who did not accept: off until its hub answers
+  rt.turnStateWanted = false
   rt.client = token ? createHubClient($, { hubUrl: rt.hubUrl, token }) : null
   await patchStatus($, { tokenSource: source })
   rt.loopCode = null
@@ -259,8 +273,10 @@ export async function startLink($, rt) {
       await patchStatus($, { name: built.session.name, nameSource: built.nameSource })
       const { build: _build, open_builds: _open, ...identity } = built.session
       rt.lastSession = identity
-      return built.session
+      const turnState = rt.turnStateWanted ? await pollTurnState($) : undefined
+      return turnState ? { ...built.session, turn_state: turnState } : built.session
     },
+    onAnswer: data => applyPollAnswer(rt, data),
     onPolled: session => afterPoll($, rt, session),
     handler: rt.handler,
     isOff: () => isOff($),
