@@ -114,6 +114,7 @@ Para que el modelo las use sin preguntarte cada vez, agrégalas a `permissions.a
 
 - **Lo que entra al mismo tiempo entra junto:** los mensajes de una misma recogida que entran ya, y los retenidos que se sueltan al empezar un turno o detrás de un mensaje que despierta, van en una sola escritura en vez de una por mensaje. No se agrega ninguna espera: DUDA, DECISIÓN, ALERTA, ENCARGO, FINAL y lo que pregunta u ordena entran en el momento, como antes. Lo que esperaba va delante de lo que llegó.
 - **Cada mensaje entra completo, en su marco:** con `SIELAY_LINK_FULL=1`, la tarjeta de cada uno, con su encabezado y su `conv`, detrás de una línea que dice cuántos son; el cuerpo sigue detrás de «│ », así que un cuerpo no puede hacerse pasar por el inicio de otro mensaje. Sin `SIELAY_LINK_FULL`, una línea «📨 mensaje de …» por mensaje, y el texto queda en el buzón, para `link_read`. Un mensaje solo entra igual que antes.
+- **En pantalla, una fila por mensaje:** un lote se dibuja como sus tarjetas, cada una con su remitente y su `conv`, plegadas o con ctrl+o; nunca como un solo mensaje del primero.
 - **Tope de 30 mensajes o 24 KB por escritura:** lo que tiene que entrar ya y no cabe va en otra escritura en ese momento. Solo se queda fuera lo que podía esperar: sigue retenido, sin leer, y entra con el siguiente turno.
 - **Para tomarla:** `claude plugin update sielay-link@sielay` y `/reload-plugins` en cada sesión abierta (o reiniciarla), cuando el `ref` del marketplace apunte a esta versión.
 

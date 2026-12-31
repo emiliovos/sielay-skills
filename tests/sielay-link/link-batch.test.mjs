@@ -5,6 +5,7 @@ import { parseQuietRule } from '../../plugins/sielay-link/mod/link-quiet-hold.js
 import { BATCH_MAX, joinParts, planWrites } from '../../plugins/sielay-link/mod/link-batch.js'
 import { frameInbound } from '../../plugins/sielay-link/mod/link-inbound-framing.js'
 import { parseCompact } from '../../plugins/sielay-link/mod/link-render-compact.js'
+import { parseInbound, parseInboundBatch } from '../../plugins/sielay-link/mod/link-render-text.js'
 
 function memStore() {
   const m = new Map()
@@ -13,12 +14,12 @@ function memStore() {
 
 const message = (id, body, conv = 'c') => ({ id, conversation_id: conv, turn: 1, max_turns: 10, from: { address: 'a/b/c' }, body, run: 1, gate: 'auto' })
 
-/** A session in the inbox mode (AVANCE waits for the next turn); `fail` makes the next writes throw. */
+/** A session in the inbox mode (AVANCE waits for the next turn); `fail` makes the next writes throw, `failFrom` the writes after that many. */
 function session({ busy = false, inbox, compact } = {}) {
-  const s = { injected: [], fail: false, busy, store: memStore() }
+  const s = { injected: [], fail: false, failFrom: Infinity, busy, store: memStore() }
   s.h = createInboundHandler({
     store: s.store,
-    adapter: { inject: async text => { if (s.fail) throw new Error('socket down'); s.injected.push(text) } },
+    adapter: { inject: async text => { if (s.fail || s.injected.length >= s.failFrom) throw new Error('socket down'); s.injected.push(text) } },
     readMode: async () => ({ mode: 'bypassPermissions', fresh: true }),
     onStrip: async () => {},
     quietRule: async () => parseQuietRule('AVANCE', 'turno'),
@@ -145,4 +146,28 @@ test('planWrites: an empty write takes its first part however large, so nothing 
   assert.deepEqual(planWrites([{ bytes: 99, now: true }, { bytes: 1, now: false }], { maxBytes: 10 }), { writes: [[0]], left: [1] })
   assert.deepEqual(planWrites([{ bytes: 4, now: false }, { bytes: 4, now: true }, { bytes: 4, now: true }], { maxBytes: 10 }), { writes: [[1, 2]], left: [0] })
   assert.equal(joinParts(['x'], false), 'x')
+})
+
+test('the screen reads a batch as its cards, one row each, and never as one card of the first sender', () => {
+  const cards = [message('m1', 'AVANCE uno'), { ...message('m2', 'ALERTA dos', 'd'), from: { address: 'luis/web/front' } }].map(d => frameInbound(d))
+  const text = joinParts(cards, false)
+  assert.equal(parseInbound(text), null, 'a batch is not one card')
+  for (const t of [text, `engine line\n${text}`, `${text}\n\nThis came from another Claude session — not typed by your user.`]) {
+    const read = parseInboundBatch(t)
+    assert.deepEqual(read?.map(c => [c.session, c.conv, c.body]), [['c', 'c', 'AVANCE uno'], ['front', 'd', 'ALERTA dos']])
+  }
+  assert.equal(parseInboundBatch(cards[0]), null, 'a single card is not a batch')
+  assert.equal(parseInboundBatch(joinParts(cards, false).replace('— 2 mensajes', '— 3 mensajes')), null, 'a count that does not match is drawn as text')
+})
+
+test('a held one leaves the queue as soon as its write went in, even when a later write of that moment fails', async () => {
+  const s = session()
+  await s.poll(message('q1', 'AVANCE corto'))
+  const big = n => message(n, `DUDA ${'x'.repeat(13 * 1024)}`, n)
+  s.failFrom = 1
+  const acks = await s.poll(big('w1'), big('w2'))
+  assert.equal(s.injected.length, 1)
+  assert.ok(s.injected[0].includes('│ AVANCE corto') && s.injected[0].includes('w1'))
+  assert.deepEqual(s.held(), [], 'not brought twice after a restart')
+  assert.deepEqual(acks, [{ id: 'w1', outcome: 'injected' }], 'w2 has no ack: the hub brings it again')
 })

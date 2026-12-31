@@ -69,8 +69,17 @@ export function planWrites(parts, { max = BATCH_MAX, maxBytes = BATCH_MAX_BYTES 
 export function joinParts(texts, compact) {
   if (texts.length === 1) return texts[0]
   if (compact) return texts.join('\n')
-  return [`— ${texts.length} mensajes de link juntos, en orden de llegada; cada uno con su encabezado y su conv:`, ...texts].join('\n\n')
+  return [batchLead(texts.length), ...texts].join('\n\n')
 }
+
+/** The line that opens a write of several cards. @param {number} n */
+export const batchLead = n => `— ${n} mensajes de link juntos, en orden de llegada; cada uno con su encabezado y su conv:`
+
+/**
+ * The lead line of a batch, maybe after a line or two the engine puts before it.
+ * The screen reads it to draw one row per card (link-render-text.js parseInboundBatch).
+ */
+export const BATCH_LEAD = /^(?:[^\n]*\n){0,2}?[ \t]*— (\d+) mensajes de link juntos, en orden de llegada; cada uno con su encabezado y su conv:[ \t]*(?:\n|$)/
 
 /** @param {string[]} texts @returns {number[]} */
 export const sizes = texts => texts.map(bytesOf)

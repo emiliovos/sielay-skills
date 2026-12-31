@@ -89,7 +89,8 @@ export function isQuiet(body, rule) {
  * Delivers held messages together with the ones that arrived at the same moment, in as
  * few writes as fit; answers the ids of the held ones that went in. It must not throw for
  * a failed write: what did not go in stays held, and the caller logs it.
- * @typedef {(held: Delivery[], instanceId: string) => Promise<Set<string>>} Together
+ * @typedef {(held: Delivery[], instanceId: string, wrote: (ids: Set<string>) => Promise<void>) => Promise<Set<string>>} Together
+ *   `wrote` right after the write that took held ones, before any other write: they leave the queue at once
  */
 
 /**
@@ -148,10 +149,11 @@ export function createHeldQueue({ readHeld, writeHeld, quietRule, isBusy, now, m
         let n = 0
         while (n < left.length && (await mayRun(left[n].delivery))) n++
         if (n === 0 && together === deliverAll) return
-        const went = await together(left.slice(0, n).map(h => h.delivery), instanceId)
-        if (went.size === 0) return
-        await writeHeld(instanceId, left.filter(h => !went.has(h.delivery.id)))
-        for (const h of left) if (went.has(h.delivery.id)) await released(h, instanceId)
+        // Out of the queue as soon as their write went in: a restart after it never brings them twice.
+        await together(left.slice(0, n).map(h => h.delivery), instanceId, async ids => {
+          await writeHeld(instanceId, left.filter(h => !ids.has(h.delivery.id)))
+          for (const h of left) if (ids.has(h.delivery.id)) await released(h, instanceId)
+        })
         return
       }
       while (left.length > 0) {

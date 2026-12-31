@@ -180,10 +180,12 @@ export function createInboundHandler({ store, adapter, readMode, onStrip, onConv
    * The held messages that may run and the ones that arrived now, in as few writes as fit
    * (link-batch.js planWrites). A failed write stops there: the held ones not written stay
    * held, the ones that arrived now get no ack and the hub's lease brings them again.
-   * @param {Delivery[]} heldDs @param {string} instanceId @param {NowPart[]} [arrived]
+   * @param {Delivery[]} heldDs @param {string} instanceId
+   * @param {(ids: Set<string>) => Promise<void>} [wrote] told right after the write that took held ones
+   * @param {NowPart[]} [arrived]
    * @returns {Promise<Set<string>>} the held ids that went in
    */
-  async function together(heldDs, instanceId, arrived = []) {
+  async function together(heldDs, instanceId, wrote, arrived = []) {
     const parts = [...heldDs.map(d => ({ d, last: true, now: false })), ...arrived.map(p => ({ ...p, now: true }))]
     /** @type {Set<string>} */
     const went = new Set()
@@ -210,12 +212,21 @@ export function createInboundHandler({ store, adapter, readMode, onStrip, onConv
       for (const i of w) {
         const p = parts[i]
         ran.add(p.d.id)
-        if (!('after' in p)) { went.add(p.d.id); continue }
+        if (!('after' in p)) continue
         try {
           await /** @type {NowPart} */ (p).after()
         } catch (err) {
           log(`delivery ${p.d.id} went in but was not recorded: ${err instanceof Error ? err.message : String(err)}`)
         }
+      }
+      const heldHere = new Set(w.filter(i => !('after' in parts[i])).map(i => parts[i].d.id))
+      for (const id of heldHere) went.add(id)
+      if (heldHere.size === 0) continue
+      try {
+        await wrote?.(heldHere)
+      } catch (err) {
+        // They stay held and may come again; what has to go now still goes.
+        log(`${heldHere.size} held message(s) went in but were not taken off the queue: ${err instanceof Error ? err.message : String(err)}`)
       }
     }
     return went
@@ -346,7 +357,14 @@ export function createInboundHandler({ store, adapter, readMode, onStrip, onConv
         await remember(instanceId, d.id, outcome)
         acks.push({ id: d.id, outcome })
       }
-      if (goingIn.length > 0) await held.flush(instanceId, heldDs => together(heldDs, instanceId, goingIn))
+      if (goingIn.length > 0) {
+        try {
+          await held.flush(instanceId, (heldDs, _id, wrote) => together(heldDs, instanceId, wrote, goingIn))
+        } catch (err) {
+          // What went in already has its ack; the rest has none and the hub brings it again. The notices still go.
+          log(`this poll's write was not completed: ${err instanceof Error ? err.message : String(err)}`)
+        }
+      }
       for (const n of (Array.isArray(data.notices) ? data.notices : []).filter(isHubNotice)) {
         const quiet = show !== undefined && isQuietNotice(n)
         try {

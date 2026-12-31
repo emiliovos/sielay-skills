@@ -4,6 +4,7 @@
 // reliance on the terminal's own wrapping.
 
 import { sanitizeText, safeField } from './link-inbound-framing.js'
+import { BATCH_LEAD } from './link-batch.js'
 
 /** The widest line the plugin draws, whatever the terminal measures. */
 export const MAX_COLS = 80
@@ -180,7 +181,10 @@ const ENGINE_NOTE = /\n\s*This came from another Claude session\b[\s\S]*$/
  * @param {string} text
  */
 export function parseInbound(text) {
-  const m = INBOUND.exec(text.replace(/\r\n?/g, '\n'))
+  const t = text.replace(/\r\n?/g, '\n')
+  // A batch is several cards: read as one, the first card would hide the others.
+  if (BATCH_LEAD.test(t)) return null
+  const m = INBOUND.exec(t)
   if (!m) return null
   const [, person, machine, session, project, turn, max, conv, rest] = m
   return {
@@ -189,6 +193,25 @@ export function parseInbound(text) {
     turn: safeField(turn, /[^0-9?]+/g), max: safeField(max, /[^0-9?]+/g), conv: safeField(conv, /[^A-Za-z0-9-]+/g),
     body: unprefixed(rest.replace(ENGINE_NOTE, '').replace(/^(?:[ \t]*\n)+/, '').trimEnd()),
   }
+}
+
+/** Where a card starts in a batch: a body line is behind «│ », so it never starts this way. */
+const CARD_START = /^[ \t]*— Mensaje de /m
+
+/**
+ * The cards of a batch (link-batch.js joinParts), in their order, or null when the text
+ * is not a batch or one of its cards does not read: then it is drawn as plain text.
+ * @param {string} text
+ */
+export function parseInboundBatch(text) {
+  const t = text.replace(/\r\n?/g, '\n')
+  const lead = BATCH_LEAD.exec(t)
+  if (!lead) return null
+  const rest = t.slice(lead[0].length).replace(ENGINE_NOTE, '')
+  const starts = [...rest.matchAll(new RegExp(CARD_START.source, 'gm'))].map(m => m.index ?? 0)
+  if (starts.length !== Number(lead[1]) || rest.slice(0, starts[0]).trim() !== '') return null
+  const cards = starts.map((at, i) => parseInbound(rest.slice(at, starts[i + 1] ?? rest.length)))
+  return cards.every(c => c !== null) ? /** @type {NonNullable<ReturnType<typeof parseInbound>>[]} */ (cards) : null
 }
 
 /**
