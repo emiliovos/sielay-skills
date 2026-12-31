@@ -124,7 +124,8 @@ test('one poll: the same person runs, another person waits in the strip', async 
   })
   const msg = (id, address, same_person) => ({ id, conversation_id: `c-${id}`, turn: 1, max_turns: 10, from: { address, same_person }, body: 'hola', run: 1, gate: 'auto' })
   const acks = await h.handlePoll('inst', { session: { address: 'ana/dos/b' }, messages: [msg('m1', 'ana/uno/a', true), msg('m2', 'luis/uno/a', false), msg('m3', 'ana/uno/a')], strip: [] })
-  assert.deepEqual(acks, [{ id: 'm1', outcome: 'injected' }, { id: 'm2', outcome: 'shown' }, { id: 'm3', outcome: 'shown' }])
+  // What runs is acked once its write went in, after the poll is read: so after the strip's.
+  assert.deepEqual(acks, [{ id: 'm2', outcome: 'shown' }, { id: 'm3', outcome: 'shown' }, { id: 'm1', outcome: 'injected' }])
   assert.equal(injected.length, 1)
   assert.deepEqual(strip.map(d => d.id), ['m2', 'm3'], 'm3: a hub that does not say whose it is')
 })
