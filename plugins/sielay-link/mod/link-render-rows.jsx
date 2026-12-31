@@ -5,7 +5,7 @@
 // shows the whole body, and a message this file cannot read goes to the
 // engine's own drawing.
 
-import { columnsOf, sendLines, parseInbound, inboundLines, fit } from './link-render-text.js'
+import { columnsOf, sendLines, parseInbound, parseInboundBatch, inboundLines, fit } from './link-render-text.js'
 import { inboundRow, callRow, answerRow, personOf, parseNotice, noticeRow, readCallRow, readAnswerRows, readAnswerCards, parseCompact } from './link-render-compact.js'
 import { outboundTurnRows, outboundAnswerRows } from './link-thread-rows.js'
 import { markFrom } from './link-threads.js'
@@ -118,6 +118,12 @@ export async function renderSendAnswer($, e) {
  * @returns {Promise<import('claude-code').RenderElement | null>}
  */
 export async function renderInbound($, e) {
+  const batch = parseInboundBatch(e.props.text)
+  if (batch) {
+    if (e.props.isExpanded === true) return tree($, e, batch.flatMap(m => inboundLines(m, columnsOf(e), true)))
+    const self = await selfPersonOf($)
+    return tree($, e, batch.flatMap(m => inboundRow(m, self, columnsOf(e))))
+  }
   const parsed = parseInbound(e.props.text)
   if (!parsed) {
     if (e.props.isExpanded === true) return null

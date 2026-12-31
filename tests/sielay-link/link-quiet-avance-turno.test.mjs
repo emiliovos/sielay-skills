@@ -93,15 +93,15 @@ test('nothing waits past the limit of hours: then everything held goes in, oldes
   assert.equal(s.injected.length, 0)
   s.clock = UNTIL_TURN_MAX_H * HOUR
   await s.poll()
-  assert.equal(s.injected.length, 2)
-  assert.ok(s.injected[0].includes('uno') && s.injected[1].includes('dos'))
+  assert.equal(s.injected.length, 1, 'one write for what goes in at the same moment')
+  assert.ok(s.injected[0].indexOf('uno') < s.injected[0].indexOf('dos'), 'oldest first')
 })
 
 test('an AVANCE with a question wakes at once, and brings what waited ahead of it', async () => {
   const s = session()
   await s.poll(message('m1', 'AVANCE · PR #12 verde'))
   await s.poll(message('m2', 'AVANCE · ¿encolo el #13?'))
-  assert.equal(s.injected.length, 2)
-  assert.ok(s.injected[0].includes('PR #12 verde'))
-  assert.ok(s.injected[1].includes('encolo el #13'))
+  assert.equal(s.injected.length, 1, 'one write: what waited and what woke')
+  assert.ok(s.injected[0].indexOf('PR #12 verde') >= 0)
+  assert.ok(s.injected[0].indexOf('PR #12 verde') < s.injected[0].indexOf('encolo el #13'))
 })

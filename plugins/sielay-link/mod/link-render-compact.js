@@ -70,20 +70,23 @@ export function parseNotice(text) {
 }
 
 /**
- * The compact line (link-inbox.js compactLine), alone or after the engine's
- * own first line, with the engine's paragraph after it. Nothing else may come
- * before it: the row hides the text, so any other line must be drawn whole.
+ * The compact lines (link-inbox.js compactLine; several when they went in
+ * together, link-batch.js), alone or after the engine's own first line, with the
+ * engine's paragraph after them. Nothing else may come before or between them:
+ * the row hides the text, so any other line must be drawn whole.
  */
-const COMPACT = /^(?:[ \t]*Another Claude session sent a message:[ \t]*\n)?[ \t]*(📨 mensaje de [a-z0-9?/-]{1,120})(?:: léelo con link_read)?[ \t]*$/
+const COMPACT = /^(?:[ \t]*Another Claude session sent a message:[ \t]*\n)?((?:[ \t]*📨 mensaje de [a-z0-9?/-]{1,120}(?:: léelo con link_read)?[ \t]*(?:\n|$)){1,30})$/
+const COMPACT_LINE = /📨 mensaje de [a-z0-9?/-]{1,120}/g
 
 /**
- * Reads the compact line back, or null for any other text.
+ * Reads the compact line back (several in one row, «📨 mensaje de a · 📨 mensaje de b»),
+ * or null for any other text.
  * @param {string} text
  * @returns {string|null}
  */
 export function parseCompact(text) {
   const m = COMPACT.exec(text.replace(/\r\n?/g, '\n').replace(ENGINE_NOTE, '').trimEnd())
-  return m ? m[1] : null
+  return m ? (m[1].match(COMPACT_LINE) ?? []).join(' · ') || null : null
 }
 
 /**

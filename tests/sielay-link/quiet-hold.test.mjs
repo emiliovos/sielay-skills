@@ -91,7 +91,8 @@ test('nothing waits past the limit, and the limit brings everything held', async
   s.clock = 10 * MIN
   await s.poll()
   assert.ok(s.has('AVANCE uno') && s.has('AVANCE dos'))
-  assert.ok(s.injected.findIndex(i => i.includes('uno')) < s.injected.findIndex(i => i.includes('dos')), 'oldest first')
+  assert.equal(s.injected.length, 1, 'one write for what goes in at the same moment')
+  assert.ok(s.injected[0].indexOf('AVANCE uno') < s.injected[0].indexOf('AVANCE dos'), 'oldest first')
 })
 
 for (const body of ['ALERTA · CI rojo', 'DUDA #3 · ¿sigo?', 'DECISIÓN #9 · sí', 'AVANCE FINAL · listo', 'respuesta sin encabezado']) {
@@ -99,9 +100,10 @@ for (const body of ['ALERTA · CI rojo', 'DUDA #3 · ¿sigo?', 'DECISIÓN #9 · 
     const s = session()
     await s.poll(message('m1', 'AVANCE previo'))
     await s.poll(message('m2', body))
-    assert.equal(s.injected.length, 2)
-    assert.ok(s.injected[0].includes('AVANCE previo'))
-    assert.ok(s.injected[1].includes(body.split(' ').pop()))
+    assert.equal(s.injected.length, 1, 'one write: what was held, then what woke')
+    const t = s.injected[0]
+    assert.ok(t.indexOf('AVANCE previo') >= 0)
+    assert.ok(t.indexOf('AVANCE previo') < t.lastIndexOf(body.split(' ').pop()))
   })
 }
 

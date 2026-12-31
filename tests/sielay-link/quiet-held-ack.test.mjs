@@ -4,6 +4,7 @@ import { createInboundHandler } from '../../plugins/sielay-link/mod/link-inbound
 import { createPollLoop, settleAcks, MAX_ACKS_PER_POLL } from '../../plugins/sielay-link/mod/link-poll-loop.js'
 import { parseQuietRule } from '../../plugins/sielay-link/mod/link-quiet-hold.js'
 import { HubError } from '../../plugins/sielay-link/mod/link-hub-client.js'
+import { BATCH_MAX } from '../../plugins/sielay-link/mod/link-batch.js'
 
 const MIN = 60_000
 const NEW_HUB = { ack_outcomes: ['injected', 'shown', 'quiet_held'] }
@@ -192,7 +193,9 @@ test('101 pending acks go as 100 and then 1, both when held and when released', 
   await s.step()
   assert.deepEqual(s.sent[1], ids.slice(0, 100).map(quiet))
   assert.deepEqual(s.sent[2], ids.slice(100).map(quiet))
-  await s.h.onTurnStart()
+  // A turn start brings at most BATCH_MAX held ones; the rest stay held for the next one.
+  for (let turn = 0; turn < Math.ceil(ids.length / BATCH_MAX); turn++) await s.h.onTurnStart()
+  assert.equal(s.injected.length, Math.ceil(ids.length / BATCH_MAX))
   await s.step()
   await s.step()
   assert.deepEqual(s.sent[3], ids.slice(0, 100).map(done))
