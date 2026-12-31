@@ -16,6 +16,7 @@ import { ownAddress, selfPrefixOf } from './link-discovery-context.js'
 import { ADDRESS } from './link-tool-address.js'
 import { CODE_MESSAGES, describeHubError, truncatedConversation, unresolvedReply, closedConversationNote, peersText, sendAnswer, resultLine } from './link-tool-messages.js'
 import { NEUTRAL_HEADER, parseSendHeaders, applySendHeader } from './link-send-headers.js'
+import { sendWithRetry } from './link-send-retry.js'
 
 export { describeHubError, closedConversationNote, LINK_TOOL_SPECS }
 
@@ -85,6 +86,8 @@ export function completeConversation(id, known, peer) {
  *   conversations?: () => Promise<Record<string, string>>,
  *   rememberConversation: (id: string, address: string) => Promise<void>,
  *   newId: () => string,
+ *   sleep?: (ms: number) => Promise<unknown>,
+ *   random?: () => number,
  *   selfAddress: () => Promise<unknown>,
  *   notePrefix?: (prefix: string) => void,
  *   sendHeaders?: string | null,
@@ -177,7 +180,7 @@ export async function runLinkTool(name, input, deps) {
       if (to.length === 0 || to.length > MAX_RECIPIENTS) return { deny: `Pon entre 1 y ${MAX_RECIPIENTS} direcciones.` }
       const bad = to.find(a => !ADDRESS.test(a))
       if (bad !== undefined) return { deny: 'Cada dirección debe ser persona/máquina/sesión (mira link_peers).' }
-      const sent = await deps.client.send({ ...body, to, client_msg_id: deps.newId(), body: text, ...(attachment ? { attachment } : {}) })
+      const sent = await sendWithRetry(deps.client.send, { ...body, to, client_msg_id: deps.newId(), body: text, ...(attachment ? { attachment } : {}) }, deps)
       const results = Array.isArray(sent?.results) ? sent.results : []
       for (const r of results) {
         if (r?.ok === true && typeof r.conversation_id === 'string' && typeof r.to === 'string') await deps.rememberConversation(r.conversation_id, r.to)
@@ -208,7 +211,7 @@ export async function runLinkTool(name, input, deps) {
     if (attachment) body.attachment = attachment
     if (name === 'link_reply' && input.end === true) body.end = true
 
-    const sent = await deps.client.send(body)
+    const sent = await sendWithRetry(deps.client.send, body, deps)
     // Without a local peer only the hub can name the destination; if it does not, nothing is remembered or marked.
     const to = sending.to ?? (typeof sent?.to === 'string' && ADDRESS.test(sent.to) ? sent.to : undefined)
     if (to && typeof sent?.conversation_id === 'string') {
