@@ -24,6 +24,10 @@
 //   when the message is held, and nothing on release.
 // - The strip keeps arrival order: a newer message never takes the place of
 //   the one on screen.
+// - What goes in at the same moment goes in together (link-batch.js): the
+//   messages of one poll that run, and the held ones released with them or at a
+//   turn start, in as few writes as fit. Nothing waits for that: one that has to
+//   go in now and does not fit gets its own write right then.
 
 import { frameHubNotice, hubNoticeLine, isHubNotice, isQuietNotice } from './link-hub-notice-framing.js'
 import { frameInbound, isDelivery } from './link-inbound-framing.js'
@@ -33,6 +37,7 @@ import { compactLine } from './link-inbox.js'
 import { createHeldQueue, isQuiet } from './link-quiet-hold.js'
 import { boardDigest, isBoard } from './link-board.js'
 import { seqOf } from './link-threads.js'
+import { joinParts, planWrites, sizes } from './link-batch.js'
 
 /** The hub lists at most this many strip items, the newest ones. */
 const HUB_STRIP_MAX = 50
@@ -166,6 +171,56 @@ export function createInboundHandler({ store, adapter, readMode, onStrip, onConv
     await adapter.inject(boardDigest(ds, selfAddress))
   }
 
+  /**
+   * @typedef {{ d: Delivery, last: boolean, after: () => Promise<void> }} NowPart one that runs at this
+   *   moment; `after` records it (dedupe, ack) once its write went in
+   */
+
+  /**
+   * The held messages that may run and the ones that arrived now, in as few writes as fit
+   * (link-batch.js planWrites). A failed write stops there: the held ones not written stay
+   * held, the ones that arrived now get no ack and the hub's lease brings them again.
+   * @param {Delivery[]} heldDs @param {string} instanceId @param {NowPart[]} [arrived]
+   * @returns {Promise<Set<string>>} the held ids that went in
+   */
+  async function together(heldDs, instanceId, arrived = []) {
+    const parts = [...heldDs.map(d => ({ d, last: true, now: false })), ...arrived.map(p => ({ ...p, now: true }))]
+    /** @type {Set<string>} */
+    const went = new Set()
+    if (parts.length === 0) return went
+    const isCompact = Boolean(inbox) && (await compact())
+    const texts = parts.map(p => (isCompact ? compactLine(p.d, selfAddress) : frameInbound(p.d, { self: selfAddress })))
+    const bytes = sizes(texts)
+    const { writes } = planWrites(parts.map((p, i) => ({ bytes: bytes[i], now: p.now })))
+    for (const w of writes) {
+      try {
+        for (const i of w) {
+          try {
+            await onInbound?.(parts[i].d, { last: parts[i].last })
+          } catch (err) {
+            log(`thread registry skipped ${parts[i].d.id}: ${err instanceof Error ? err.message : String(err)}`)
+          }
+          if (isCompact) await inbox?.add(instanceId, parts[i].d)
+        }
+        await adapter.inject(joinParts(w.map(i => texts[i]), isCompact))
+      } catch (err) {
+        log(`${w.length} message(s) not injected yet: ${err instanceof Error ? err.message : String(err)}`)
+        break
+      }
+      for (const i of w) {
+        const p = parts[i]
+        ran.add(p.d.id)
+        if (!('after' in p)) { went.add(p.d.id); continue }
+        try {
+          await /** @type {NowPart} */ (p).after()
+        } catch (err) {
+          log(`delivery ${p.d.id} went in but was not recorded: ${err instanceof Error ? err.message : String(err)}`)
+        }
+      }
+    }
+    return went
+  }
+
   /** `injected` acks of released messages the hub knows as `quiet_held`, until the poll loop takes them. */
   /** @type {Ack[]} */
   let released = []
@@ -176,7 +231,7 @@ export function createInboundHandler({ store, adapter, readMode, onStrip, onConv
     await remember(instanceId, delivery.id, 'injected')
   }
 
-  const held = createHeldQueue({ readHeld, writeHeld, quietRule, isBusy, now, log, inject, digest, onReleased, mayRun: async delivery => shouldInject({ delivery, mode: await readMode() }) })
+  const held = createHeldQueue({ readHeld, writeHeld, quietRule, isBusy, now, log, inject, deliverAll: together, digest, onReleased, mayRun: async delivery => shouldInject({ delivery, mode: await readMode() }) })
 
   return {
     currentStrip,
@@ -231,25 +286,26 @@ export function createInboundHandler({ store, adapter, readMode, onStrip, onConv
       /** @type {Map<string, number>} */
       const top = new Map()
       for (const d of batch) top.set(d.conversation_id, Math.max(top.get(d.conversation_id) ?? 0, seqOf(d) ?? 0))
+      /** @type {NowPart[]} */
+      const goingIn = []
       for (const d of batch) {
+        // A second copy in the same poll: the first one's write acks it.
+        if (goingIn.some(p => p.d.id === d.id)) continue
         if (onConversation) await onConversation(d)
         const prior = seen.get(d.id)
         if (prior === 'shown' && d.run === 1 && d.gate === 'accepted') {
           // No ack while this terminal's own Accept has it: that path acks it, and the hub ignores `shown` here.
           if (await acceptedHere(instanceId, d.id)) continue
-          try {
-            await held.flush(instanceId)
-            // Already ran here and only its stored mark was lost: ack it again, without running it.
-            if (!ran.has(d.id)) await inject(d, instanceId, { last: (seqOf(d) ?? 0) >= (top.get(d.conversation_id) ?? 0) })
-          } catch (err) {
-            log(`accepted ${d.id} not injected: ${err instanceof Error ? err.message : String(err)}`)
-            continue // no ack: the hub's lease redelivers it
+          const after = async () => {
+            seen.set(d.id, 'injected')
+            await remember(instanceId, d.id, 'injected')
+            decided.add(d.id)
+            shownLocally.delete(d.id)
+            acks.push({ id: d.id, outcome: 'injected' })
           }
-          seen.set(d.id, 'injected')
-          await remember(instanceId, d.id, 'injected')
-          decided.add(d.id)
-          shownLocally.delete(d.id)
-          acks.push({ id: d.id, outcome: 'injected' })
+          // Already ran here and only its stored mark was lost: ack it again, without running it.
+          if (ran.has(d.id)) await after()
+          else goingIn.push({ d, last: (seqOf(d) ?? 0) >= (top.get(d.conversation_id) ?? 0), after })
           continue
         }
         if (prior) {
@@ -268,9 +324,17 @@ export function createInboundHandler({ store, adapter, readMode, onStrip, onConv
               acks.push({ id: d.id, outcome: waiting })
               continue
             }
-            await held.flush(instanceId) // what waited goes first: a message never overtakes an older one
-            await inject(d, instanceId, { last: (seqOf(d) ?? 0) >= (top.get(d.conversation_id) ?? 0) })
-            outcome = 'injected'
+            // In the write of this moment, after what waited: a message never overtakes an older one.
+            goingIn.push({
+              d,
+              last: (seqOf(d) ?? 0) >= (top.get(d.conversation_id) ?? 0),
+              after: async () => {
+                seen.set(d.id, 'injected')
+                await remember(instanceId, d.id, 'injected')
+                acks.push({ id: d.id, outcome: 'injected' })
+              },
+            })
+            continue
           } catch (err) {
             log(`delivery ${d.id} not injected: ${err instanceof Error ? err.message : String(err)}`)
             continue // no ack: the hub's lease redelivers it
@@ -282,6 +346,7 @@ export function createInboundHandler({ store, adapter, readMode, onStrip, onConv
         await remember(instanceId, d.id, outcome)
         acks.push({ id: d.id, outcome })
       }
+      if (goingIn.length > 0) await held.flush(instanceId, heldDs => together(heldDs, instanceId, goingIn))
       for (const n of (Array.isArray(data.notices) ? data.notices : []).filter(isHubNotice)) {
         const quiet = show !== undefined && isQuietNotice(n)
         try {

@@ -86,6 +86,13 @@ export function isQuiet(body, rule) {
 }
 
 /**
+ * Delivers held messages together with the ones that arrived at the same moment, in as
+ * few writes as fit; answers the ids of the held ones that went in. It must not throw for
+ * a failed write: what did not go in stays held, and the caller logs it.
+ * @typedef {(held: Delivery[], instanceId: string) => Promise<Set<string>>} Together
+ */
+
+/**
  * @param {{
  *   readHeld: (instanceId: string) => Promise<HeldMessage[]>,
  *   writeHeld: (instanceId: string, held: HeldMessage[]) => Promise<void>,
@@ -97,9 +104,12 @@ export function isQuiet(body, rule) {
  *   digest?: (ds: Delivery[], instanceId: string) => Promise<void>,
  *   onReleased?: (h: HeldMessage, instanceId: string) => Promise<void>,
  *   log: (msg: string) => void,
- * }} deps `digest` delivers in the board mode: all that may run, in one go; `onReleased` hears of each held message that went in
+ *   deliverAll?: Together,
+ * }} deps `digest` delivers in the board mode: all that may run, in one go; `deliverAll`, when given, takes every held
+ *   message that may run in one call (with what arrived at that moment) and answers which of them went in; `onReleased`
+ *   hears of each held message that went in
  */
-export function createHeldQueue({ readHeld, writeHeld, quietRule, isBusy, now, mayRun, inject, digest, onReleased, log }) {
+export function createHeldQueue({ readHeld, writeHeld, quietRule, isBusy, now, mayRun, inject, deliverAll, digest, onReleased, log }) {
   /** Polls and turn starts overlap: the list is touched one at a time, so nothing goes in twice. */
   /** @type {Promise<unknown>} */
   let queue = Promise.resolve()
@@ -122,27 +132,26 @@ export function createHeldQueue({ readHeld, writeHeld, quietRule, isBusy, now, m
   /**
    * Delivers what is held, oldest first, while the run gate still allows it: a mode
    * that changed while it waited keeps it waiting. A failure keeps it for the next try.
-   * @param {string} instanceId
+   * `together` (or `deliverAll`) takes them all in one call, with what arrived at that
+   * moment; it runs inside the queue, so a flush that starts meanwhile cannot take them too.
+   * @param {string} instanceId @param {Together} [together]
    */
-  function flush(instanceId) {
+  function flush(instanceId, together = deliverAll) {
     return oneAtATime(async () => {
       const left = await readHeld(instanceId)
       if (digest && left.length > 0 && (await quietRule())?.board) {
+        await boardFlush(left, instanceId)
+        if (together && together !== deliverAll) await together([], instanceId)
+        return
+      }
+      if (together) {
         let n = 0
         while (n < left.length && (await mayRun(left[n].delivery))) n++
-        // In digests of BOARD_DIGEST_MAX: each one leaves the held queue as soon as it went in,
-        // so a failure or a restart halfway never sends the earlier ones twice.
-        for (let i = 0; i < n; i += BOARD_DIGEST_MAX) {
-          const end = Math.min(n, i + BOARD_DIGEST_MAX)
-          try {
-            await digest(left.slice(i, end).map(h => h.delivery), instanceId)
-          } catch (err) {
-            log(`board digest not delivered yet: ${err instanceof Error ? err.message : String(err)}`)
-            return
-          }
-          await writeHeld(instanceId, left.slice(end))
-          for (const h of left.slice(i, end)) await released(h, instanceId)
-        }
+        if (n === 0 && together === deliverAll) return
+        const went = await together(left.slice(0, n).map(h => h.delivery), instanceId)
+        if (went.size === 0) return
+        await writeHeld(instanceId, left.filter(h => !went.has(h.delivery.id)))
+        for (const h of left) if (went.has(h.delivery.id)) await released(h, instanceId)
         return
       }
       while (left.length > 0) {
@@ -159,6 +168,25 @@ export function createHeldQueue({ readHeld, writeHeld, quietRule, isBusy, now, m
         await released(went, instanceId)
       }
     })
+  }
+
+  /** The board mode's flush: digests of what may run, oldest first. @param {HeldMessage[]} left @param {string} instanceId */
+  async function boardFlush(left, instanceId) {
+    let n = 0
+    while (n < left.length && (await mayRun(left[n].delivery))) n++
+    // In digests of BOARD_DIGEST_MAX: each one leaves the held queue as soon as it went in,
+    // so a failure or a restart halfway never sends the earlier ones twice.
+    for (let i = 0; i < n; i += BOARD_DIGEST_MAX) {
+      const end = Math.min(n, i + BOARD_DIGEST_MAX)
+      try {
+        await digest?.(left.slice(i, end).map(h => h.delivery), instanceId)
+      } catch (err) {
+        log(`board digest not delivered yet: ${err instanceof Error ? err.message : String(err)}`)
+        return
+      }
+      await writeHeld(instanceId, left.slice(end))
+      for (const h of left.slice(i, end)) await released(h, instanceId)
+    }
   }
 
   return {
