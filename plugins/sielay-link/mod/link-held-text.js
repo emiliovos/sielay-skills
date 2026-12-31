@@ -1,8 +1,9 @@
 // What a held send tells the sender: why the hub held it and who can release it, where.
 // The hub sends `held: { reason, release_by, owner, where }` with gate 'held'. Each field is read
 // only from a known list (or a username shape), so an odd value says less instead of saying
-// something false. An older hub sends no `held`: the line then names both people who can release
-// it, since only the hub knows whether the receiving machine is still active.
+// something false. With `release_by: 'none'` the receiving machine is gone: nobody can release it,
+// an admin can only discard it, and it has to be sent again. An older hub (no `held`) or a value
+// this list does not know gets the fallback, which says both cases without claiming either.
 
 const REASONS = {
   pair_off: 'el par no corre solo',
@@ -14,7 +15,7 @@ const REASONS = {
 const PLACES = new Set(['/conexiones', '/admin/link#box-link-held'])
 const USERNAME = /^[a-z0-9][a-z0-9._-]{0,39}$/i
 
-export const HELD_FALLBACK = 'lo libera el dueño del equipo que lo recibe, o un admin si ese equipo ya no está activo'
+export const HELD_FALLBACK = 'lo libera el dueño del equipo que lo recibe; si ese equipo ya no está activo, nadie puede liberarlo: un admin solo puede descartarlo y hay que mandarlo de nuevo'
 
 /** `https://hub` + a known place, nothing for anything else. @param {unknown} where @param {string|undefined} origin */
 function placeOf(where, origin) {
@@ -35,6 +36,6 @@ export function heldTail(held, origin) {
     const owner = typeof h.owner === 'string' && USERNAME.test(h.owner) ? h.owner : 'el dueño del equipo que lo recibe'
     return `${reason} · lo libera ${owner}${placeOf(h.where, origin)}`
   }
-  if (h?.release_by === 'admin') return `${reason} · el equipo que lo recibe ya no está activo: lo libera un admin${placeOf(h.where, origin)}`
+  if (h?.release_by === 'none') return `${reason} · el equipo que lo recibe ya no está activo: nadie puede liberarlo; un admin solo puede descartarlo${placeOf(h.where, origin)}; hay que mandarlo de nuevo`
   return `${reason} · ${HELD_FALLBACK}`
 }

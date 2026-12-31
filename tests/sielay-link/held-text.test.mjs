@@ -27,9 +27,16 @@ test('held for the receiving owner: the reason, the owner and the link to Conexi
   assert.doesNotMatch(r.result ?? '', /admin/)
 })
 
-test('held with the receiving machine gone: only then an admin, in the admin box', () => {
-  const tail = heldTail({ reason: 'mode_stale', release_by: 'admin', owner: null, where: '/admin/link#box-link-held' }, HUB)
-  assert.equal(tail, ` · el modo de tu sesión no se ha leído hace rato · el equipo que lo recibe ya no está activo: lo libera un admin en ${HUB}/admin/link#box-link-held`)
+test('held with the receiving machine gone: nobody can release it, an admin can only discard it', () => {
+  const tail = heldTail({ reason: 'mode_stale', release_by: 'none', owner: null, where: '/admin/link#box-link-held' }, HUB)
+  assert.equal(tail, ` · el modo de tu sesión no se ha leído hace rato · el equipo que lo recibe ya no está activo: nadie puede liberarlo; un admin solo puede descartarlo en ${HUB}/admin/link#box-link-held; hay que mandarlo de nuevo`)
+  assert.doesNotMatch(tail, /lo libera un admin/)
+})
+
+test('the old admin value is not trusted to mean an admin can release it', () => {
+  const tail = heldTail({ release_by: 'admin', owner: null, where: '/admin/link#box-link-held' }, HUB)
+  assert.equal(tail, ` · ${HELD_FALLBACK}`)
+  assert.doesNotMatch(tail, /lo libera un admin/)
 })
 
 test('every reason code the hub sends has its words; other or unknown says no reason', () => {
