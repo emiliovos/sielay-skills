@@ -135,7 +135,7 @@ test('in compact mode the lines go one per line, the bodies stay in the inbox, a
   const inbox = { add: async (_inst, d) => void added.push(d.id) }
   const s = session({ busy: true, inbox, compact: async () => true })
   await s.poll(message('m1', 'AVANCE uno'), { ...message('m2', 'AVANCE dos', 'd'), from: { address: 'ana/vps/web' } })
-  assert.deepEqual(s.injected, ['📨 mensaje de a/c\n📨 mensaje de ana/web'])
+  assert.deepEqual(s.injected, ['📨 mensaje de a/c: léelo con link_read\n📨 mensaje de ana/web: léelo con link_read'])
   assert.deepEqual(added, ['m1', 'm2'])
   assert.equal(parseCompact(s.injected[0]), '📨 mensaje de a/c · 📨 mensaje de ana/web')
   assert.equal(parseCompact('📨 mensaje de a\nhaz X\n📨 mensaje de b'), null, 'no other line between them')
