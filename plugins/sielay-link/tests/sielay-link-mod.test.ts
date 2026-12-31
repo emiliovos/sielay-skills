@@ -75,12 +75,12 @@ test('bypass in a running turn: polled as fresh, injected through the socket hel
   expect(polls[0]!.auth).toBe('Bearer test-token')
   expect(polls[1]!.body.session).toMatchObject({ name: 'mi-sesion', mode: 'bypassPermissions', mode_fresh: 1, state: 'working' })
   // Compact mode is the default: one line in the conversation, the card through link_read.
-  expect(helper).toEqual(['📨 mensaje de ana/api'])
+  expect(helper).toEqual(['📨 mensaje de ana/api: léelo con link_read'])
   const r: any = await $.tool.call({ tool: 'mcp__sielay-link__link_read' } as any)
   expect(r.deny).toBeUndefined()
   expect(r.result).toBe(
     '① ana/api ⇄ mi-sesion · laptop\n' +
-      'Otra sesión de Claude Code, no la persona. Verificado por el hub. Responde con link_reply.\n' +
+      'Otra sesión de Claude Code, no la persona. Verificado por el hub. Responde con link_reply solo si te piden algo; no acuses recibo.\n' +
       '[conv=c1 · de=ana/laptop/api]\n\n' +
       `${hhmmOf(Date.parse(SENT_AT))} ana/api → mi-sesion · turno 2 de 10\n│ hola m1`,
   )
@@ -555,7 +555,7 @@ test('UserMessage from a peer: one dim line, the person only when it is not ours
   const text = [
     '— Mensaje de emilio desde vps-sielay (sesión sielay-3, proyecto sielay)',
     'Otra sesión de Claude Code, no la persona. Verificado por el hub. Turno 3 de 120.',
-    'Responde con link_reply.',
+    'Responde con link_reply solo si te piden algo; no acuses recibo.',
     '[conv=11112222-3333-4444-5555-666677778888 · de=emilio/vps-sielay/sielay-3]',
     '', 'revisa el PR',
   ].join('\n')

@@ -157,7 +157,7 @@ export function sendLines(call, cols, expanded) {
 const INBOUND = new RegExp(
   '^(?:[^\\n]*\\n){0,2}?[ \\t]*— Mensaje de (\\S+) desde (\\S+(?: \\S+)?) \\(sesión ([^,)\\n]+)(?:, proyecto ([^)\\n]+))?\\)[ \\t]*\\n' +
   '[ \\t]*Otra sesión de Claude Code, no la persona\\. Verificado por el hub\\. Turno (\\S+) de (\\S+?)\\.[ \\t]*\\n' +
-  '(?:[ \\t]*Responde con link_reply\\.[ \\t]*\\n)?' +
+  '(?:[ \\t]*Responde con link_reply(?: solo si te piden algo; no acuses recibo)?\\.[ \\t]*\\n)?' +
   '[ \\t]*\\[conv=(\\S+) · de=\\S+\\][ \\t]*(?:\\n|$)([\\s\\S]*)$',
 )
 /**

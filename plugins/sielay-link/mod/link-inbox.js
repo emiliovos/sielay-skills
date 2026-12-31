@@ -27,14 +27,16 @@ export const DROPPED_MAX = 200
  */
 
 /**
- * The line the session gets: «📨 mensaje de sielay-2», with the person only
- * when it is not the person of this session. Nothing of the body goes in it.
+ * The line the session gets: «📨 mensaje de sielay-2: léelo con link_read», with
+ * the person only when it is not the person of this session. Nothing of the body
+ * goes in it (a peer's text never enters outside the framed card), so the line says
+ * how to get it.
  * @param {Delivery} d @param {string|undefined} selfAddress
  */
 export function compactLine(d, selfAddress) {
   const address = safeField(d.from?.address, /[^a-z0-9/-]+/g, true)
   const [person = '?', , session = '?'] = address.split('/').map(p => p || '?')
-  return `📨 mensaje de ${who(person, session, splitAddress(selfAddress)?.person)}`
+  return `📨 mensaje de ${who(person, session, splitAddress(selfAddress)?.person)}: léelo con link_read`
 }
 
 /**

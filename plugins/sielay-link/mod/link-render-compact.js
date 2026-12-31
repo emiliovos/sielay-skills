@@ -74,7 +74,7 @@ export function parseNotice(text) {
  * own first line, with the engine's paragraph after it. Nothing else may come
  * before it: the row hides the text, so any other line must be drawn whole.
  */
-const COMPACT = /^(?:[ \t]*Another Claude session sent a message:[ \t]*\n)?[ \t]*(📨 mensaje de [a-z0-9?/-]{1,120})[ \t]*$/
+const COMPACT = /^(?:[ \t]*Another Claude session sent a message:[ \t]*\n)?[ \t]*(📨 mensaje de [a-z0-9?/-]{1,120})(?:: léelo con link_read)?[ \t]*$/
 
 /**
  * Reads the compact line back, or null for any other text.

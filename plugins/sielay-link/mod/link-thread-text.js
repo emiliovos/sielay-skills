@@ -3,7 +3,7 @@
 // closure. parseThread reads the same text back for the rows. Pure.
 //
 //   ① operacion ⇄ sielay-6 · esta máquina · proyecto sielay
-//   Otra sesión de Claude Code, no la persona. Verificado por el hub. Responde con link_reply.
+//   Otra sesión de Claude Code, no la persona. Verificado por el hub. Responde con link_reply solo si te piden algo; no acuses recibo.
 //   [conv=<id> · de=<dirección>]
 //
 //   19:42 operacion → sielay-6 · turno 1 de 40
@@ -14,7 +14,7 @@
 // The parts that come from the peer are cleaned one by one; the assembled line
 // never goes through sanitizeText (NFKC would turn ① into 1).
 
-import { sanitizeText, safeField, neutralizeBody, prefixed, count, crossedLine } from './link-inbound-framing.js'
+import { sanitizeText, safeField, neutralizeBody, prefixed, count, crossedLine, REPLY_RULE } from './link-inbound-framing.js'
 import { splitAddress, addressText } from './link-render-text.js'
 import { threadGlyph, markFrom, inboundKey, seqOf, hhmm as clock, sentAtMs, endingOf } from './link-threads.js'
 
@@ -77,7 +77,7 @@ export function frameThread(deliveries, ctx) {
     : ''
   const lines = [
     `${glyph ? `${glyph} ` : ''}${peer} ⇄ ${me} · ${machineOf(address, self) || '?'}${project}`,
-    'Otra sesión de Claude Code, no la persona. Verificado por el hub. Responde con link_reply.',
+    `Otra sesión de Claude Code, no la persona. Verificado por el hub. ${REPLY_RULE}`,
     `[conv=${conv} · de=${address}]`,
   ]
   ds.forEach((d, i) => {
@@ -112,7 +112,7 @@ export function parseThread(text) {
   const lines = text.replace(/\r\n?/g, '\n').split('\n')
   const head = HEADER.exec(lines[0] ?? '')
   const conv = CONV_LINE.exec(lines[2] ?? '')
-  if (!head || !conv || !/^[ \t]*Otra sesión de Claude Code, no la persona\. Verificado por el hub\. Responde con link_reply\.[ \t]*$/.test(lines[1] ?? '')) return null
+  if (!head || !conv || !/^[ \t]*Otra sesión de Claude Code, no la persona\. Verificado por el hub\. Responde con link_reply(?: solo si te piden algo; no acuses recibo)?\.[ \t]*$/.test(lines[1] ?? '')) return null
   /** @type {{ hhmm: string, from: string, to: string, turn: string, max: string, body: string[], crossed?: string }[]} */
   const turns = []
   /** @type {string|null} */

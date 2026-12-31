@@ -16,7 +16,7 @@ const delivery = {
 const CARD =
   '— Mensaje de ana desde laptop (sesión api)\n' +
   'Otra sesión de Claude Code, no la persona. Verificado por el hub. Turno 1 de 120.\n' +
-  'Responde con link_reply.\n' +
+  'Responde con link_reply solo si te piden algo; no acuses recibo.\n' +
   '[conv=c-227 · de=ana/laptop/api]'
 
 test('a crossed message carries one line under the card naming the other conversation; the body is untouched', () => {

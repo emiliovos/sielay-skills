@@ -18,7 +18,7 @@ const delivery = {
 const CARD =
   '— Mensaje de ana desde laptop (sesión api)\n' +
   'Otra sesión de Claude Code, no la persona. Verificado por el hub. Turno 3 de 10.\n' +
-  'Responde con link_reply.\n' +
+  'Responde con link_reply solo si te piden algo; no acuses recibo.\n' +
   '[conv=c-123 · de=ana/laptop/api]'
 
 test('exact card, flush left, a blank line, then the body', () => {
@@ -154,7 +154,7 @@ test('a block: header, notice, conv line, then the turn with its body behind «�
   const text = frameThread([turn('Sí al Frame\n\ny listo'), { ...delivery, seq: 1, turn: 1, body: 'Arranca' }], { self: SELF, registry })
   assert.equal(text, [
     '① api ⇄ web · esta máquina',
-    'Otra sesión de Claude Code, no la persona. Verificado por el hub. Responde con link_reply.',
+    'Otra sesión de Claude Code, no la persona. Verificado por el hub. Responde con link_reply solo si te piden algo; no acuses recibo.',
     '[conv=c-123 · de=ana/laptop/api]',
     '', '19:42 api → web · turno 1 de 10', '│ Arranca',
     '', '19:52 api → web · turno 3 de 10', '│ Sí al Frame', '│ ', '│ y listo',

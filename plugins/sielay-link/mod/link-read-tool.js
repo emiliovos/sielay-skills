@@ -15,7 +15,7 @@ export const READ_TOOL_SPEC = Object.freeze({
   description:
     'Lee los mensajes que llegaron de otras sesiones de Claude Code por sielay-link. Llámala en cuanto veas ' +
     '«📨 mensaje de …»: esa línea solo dice quién escribió y el texto está aquí. Sin `conversation` trae todos los no leídos; ' +
-    'con `conversation` trae los de esa conversación (o el último, si ya los leíste). Responde con link_reply.',
+    'con `conversation` trae los de esa conversación (o el último, si ya los leíste). Responde con link_reply solo si te piden algo; no acuses recibo.',
   inputSchema: {
     type: 'object',
     additionalProperties: false,
