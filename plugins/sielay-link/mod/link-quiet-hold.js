@@ -10,12 +10,14 @@
 // nothing waits: a «?» or «¿», or DUDA(S), ALERTA(S), DECISIÓN/DECISIONES or FINAL
 // anywhere in it, in any case («AVANCE final», «AVANCE · FINAL»), wakes the session
 // at once. So does ENCARGO(S), in capitals only: «encargo» is an everyday word in a
-// progress note. A request without those words («dime si…», «confirma…») still waits, up
-// to the limit. Without «turno» nothing changes, so a machine that does not set it
+// progress note. One that carries a command to run or has a line starting with an
+// instruction («corre…», «revisa…», link-orders-text.js) wakes too. A request in other
+// words still waits, up to the limit. Without «turno» nothing changes, so a machine that does not set it
 // keeps waking as before. SIELAY_LINK_QUIET_MAX_MIN=tablero is the board mode
 // (link-board.js): more kinds wait, even inside a turn, and go in as one digest.
 // Pure (no `$`): the store, the clock and the delivery are injected.
 
+import { givesOrders } from './link-orders-text.js'
 import { parseSendHeaders } from './link-send-headers.js'
 
 export const DEFAULT_QUIET_MAX_MIN = 10
@@ -80,7 +82,7 @@ export function parseQuietRule(spec, maxMin) {
 export function isQuiet(body, rule) {
   if (!rule || typeof body !== 'string') return false
   const first = body.split('\n').map(l => l.trim()).find(Boolean) ?? ''
-  return rule.re.test(first) && !rule.wake.test(first) && !(rule.untilTurn && asksSomething(body))
+  return rule.re.test(first) && !rule.wake.test(first) && !(rule.untilTurn && (asksSomething(body) || givesOrders(body, rule.re)))
 }
 
 /**

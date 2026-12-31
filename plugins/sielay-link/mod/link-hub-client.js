@@ -172,6 +172,10 @@ export function createHubClient($, { hubUrl, token }) {
     endSession: async body => (await call('POST', '/sessions/self/end', body)).data,
     /** @param {{ session: object, successor?: string }} body the session closes itself: it keeps its name, a send to it names the successor */
     closeSession: async body => (await call('POST', '/sessions/self/close', body)).data,
+    /** @param {{ session: object, topic: string, text: string, ttl_h?: number }} body shared state: one line per topic, wakes nobody */
+    writeState: async body => (await call('POST', '/state', body)).data,
+    /** @param {{ session: object, all?: boolean }} body the lines this session has not read → { entries, remaining } */
+    readState: async body => (await call('POST', '/state/read', body)).data,
     /** @param {{ onlineOnly?: boolean }} [opts] the hub lists only online sessions unless onlineOnly is false */
     /** @param {object} body link_watch: { session, repo, branch, ttl_h?, off? } */
     watch: async body => (await call('POST', '/watch', body)).data,

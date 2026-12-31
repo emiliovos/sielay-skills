@@ -9,6 +9,7 @@ import { neutralizeBody } from './link-inbound-framing.js'
 import { runBuildTool } from './link-build-tool.js'
 import { watchBody } from './link-watch-tool.js'
 import { runCloseTool } from './link-close-tool.js'
+import { runStateTool } from './link-state-tool.js'
 import { runReadTool } from './link-read-tool.js'
 import { LINK_TOOL_SPECS, MAX_RECIPIENTS } from './link-tool-specs.js'
 import { ownAddress, selfPrefixOf } from './link-discovery-context.js'
@@ -77,7 +78,7 @@ export function completeConversation(id, known, peer) {
 
 /**
  * @typedef {{
- *   client: { send: (b: object) => Promise<any>, peers: (o?: { onlineOnly?: boolean }) => Promise<any>, watch?: (b: object) => Promise<any>, closeSession?: (b: object) => Promise<any> } | null,
+ *   client: { send: (b: object) => Promise<any>, peers: (o?: { onlineOnly?: boolean }) => Promise<any>, watch?: (b: object) => Promise<any>, closeSession?: (b: object) => Promise<any>, writeState?: (b: object) => Promise<any>, readState?: (b: object) => Promise<any> } | null,
  *   sessionRepo?: () => Promise<string|null|undefined>,
  *   sessionFrom: () => Promise<Record<string, unknown>>,
  *   conversationPeer: (id: string) => Promise<string|undefined>,
@@ -96,7 +97,7 @@ export function completeConversation(id, known, peer) {
 
 /**
  * A plugin tool's result must be text (or content blocks): the hub's answer goes back as JSON text
- * (link_watch); link_peers, link_close, link_send and link_reply answer in short lines instead.
+ * (link_watch); link_peers, link_close, link_state, link_send and link_reply answer in short lines instead.
  * @param {unknown} value
  * @returns {string}
  */
@@ -119,7 +120,7 @@ export async function runLinkTool(name, input, deps) {
     if (!deps.read) return { deny: 'link_read no está disponible en esta sesión.' }
     return runReadTool(input, deps.read)
   }
-  if (!['link_send', 'link_reply', 'link_peers', 'link_watch', 'link_close'].includes(name)) return { deny: `herramienta desconocida: ${name}` }
+  if (!['link_send', 'link_reply', 'link_peers', 'link_watch', 'link_close', 'link_state'].includes(name)) return { deny: `herramienta desconocida: ${name}` }
   if (!deps.client) return { deny: 'sielay-link no está emparejado en esta máquina: corre /link pair <slot> (el slot lo crea un admin).' }
   /** The conversation and peer of a single send once known: a 409 needs them to mark the refusal. @type {{ conv?: string, to?: string }} */
   const sending = {}
@@ -133,6 +134,7 @@ export async function runLinkTool(name, input, deps) {
       if (w.error !== undefined) return { deny: w.error }
       return { result: asText(await client.watch(w.body)) }
     }
+    if (name === 'link_state') return await runStateTool(input, { writeState: deps.client.writeState, readState: deps.client.readState, session: deps.sessionFrom })
     if (name === 'link_close') return await runCloseTool(input, { closeSession: deps.client.closeSession, session: deps.sessionFrom, toAddress })
     if (name === 'link_peers') {
       if (input.online_only !== undefined && typeof input.online_only !== 'boolean') return { deny: 'online_only debe ser true o false.' }
