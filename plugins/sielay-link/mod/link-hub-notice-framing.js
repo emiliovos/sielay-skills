@@ -1,12 +1,14 @@
 // Hub notices (the poll's `notices`): a repo this session works in started or
 // finished a merge, CI ended on a branch it watches (link_watch), a message
-// it sent has gone unread for 20 min or expired in the receiver's strip, something changed in a build it
+// it sent has gone unread for 20 min or expired in the receiver's strip, messages are held inside
+// an agreement between two people, something changed in a build it
 // coordinates (answered, in main, adopted, closed), or an authorization now
 // names it (a hint: only authorization_check verifies it). They
 // reach the model as a short card that says it is the hub, not a person nor
 // another session. Every value is the hub's, already validated there, and is
 // still neutralized here. Pure.
 
+import { isAddress } from './link-discovery-context.js'
 import { neutralizeBody } from './link-inbound-framing.js'
 
 /** @param {unknown} v @param {number} [max] */
@@ -93,6 +95,42 @@ function stripExpiredLine(p) {
     `Destino: ${list}${more}. Si todavía hace falta, vuelve a mandarlo.`
 }
 
+const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic']
+
+/** An ISO instant as Mexico City time (UTC-6 all year), or null when it is not a date. @param {unknown} iso */
+function cdmxTime(iso) {
+  const ms = typeof iso === 'string' ? Date.parse(iso) : NaN
+  const d = new Date(ms - 6 * 3600_000)
+  if (Number.isNaN(d.getTime())) return null
+  const two = (/** @type {number} */ n) => String(n).padStart(2, '0')
+  return `${d.getUTCDate()}-${MONTHS[d.getUTCMonth()]}-${d.getUTCFullYear()} ${two(d.getUTCHours())}:${two(d.getUTCMinutes())}`
+}
+
+/** @param {unknown} v @returns {v is number} */
+const isCount = v => Number.isSafeInteger(v) && /** @type {number} */ (v) > 0
+
+/**
+ * Messages held inside an agreement between two people: null without a total. An address is shown only
+ * when it has the exact address shape, so no other text of the payload reaches the terminal. A conversation
+ * that cannot be listed counts among the ones not shown.
+ * @param {Record<string, unknown>} p
+ * @returns {string|null}
+ */
+function pactHeldLine(p) {
+  if (!isCount(p.count)) return null
+  const all = Array.isArray(p.conversations) ? p.conversations : []
+  const shown = all.filter(c => c !== null && typeof c === 'object' && isCount(c.count)).slice(0, 10)
+  const address = (/** @type {unknown} */ v) => isAddress(v) ? v : 'sesión sin dirección válida'
+  const list = shown.map(c => {
+    const since = cdmxTime(c.oldest)
+    return `de ${address(c.from)} a ${address(c.to)} (${c.count}, ${since ? `desde el ${since} CDMX` : 'sin fecha'})`
+  }).join('; ')
+  const hidden = all.length - shown.length + (isCount(p.more) ? p.more : 0)
+  const more = !hidden ? '' : `${list ? ' y ' : ''}${hidden} ${hidden === 1 ? 'conversación' : 'conversaciones'}${list ? ' más' : ''} sin listar aquí`
+  const what = p.count === 1 ? 'Hay 1 mensaje retenido' : `Hay ${p.count} mensajes retenidos`
+  return `${what} dentro del acuerdo entre dos personas${list || more ? `: ${list}${more}` : ''}. Se ven en /conexiones.`
+}
+
 /**
  * True for a notice that only informs and is shown without opening a turn: a
  * merge that started, a merge that finished and a CI run that passed. Everything
@@ -108,7 +146,7 @@ export function isQuietNotice(n) {
 
 /**
  * @param {HubNotice} n
- * @returns {string|null} the one line of the notice, or null for a malformed build, authorization or expiry notice.
+ * @returns {string|null} the one line of the notice, or null for a malformed build, authorization, expiry or held notice.
  *   A kind this version does not know still gets one generic line,
  *   so it is not lost in silence once the hub marks it delivered.
  */
@@ -127,6 +165,10 @@ export function hubNoticeLine(n) {
     const expired = stripExpiredLine(p)
     if (expired === null) return null
     line = expired
+  } else if (n.kind === 'pact_held') {
+    const held = pactHeldLine(p)
+    if (held === null) return null
+    line = held
   } else if (n.kind === 'aut_granted') {
     if (!Number.isInteger(p.aut_id)) return null
     const scope = Array.isArray(p.scope) ? p.scope.map(a => clean(a, 100)).filter(Boolean).join(', ') : ''
