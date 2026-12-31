@@ -40,7 +40,7 @@ function afterRows(m, ctx, cols) {
   /** @type {Line[]} */
   const rows = []
   if (m.state === 'strip') rows.push(dim(`${marginOf(m)}⏸ en la franja de ${labelOf(m.peer, selfPersonOf(ctx))}`, cols))
-  if (m.state === 'held') rows.push(dim(`${marginOf(m)}⧗ retenido por un admin`, cols))
+  if (m.state === 'held') rows.push(dim(`${marginOf(m)}⧗ retenido, espera que lo liberen`, cols))
   if (m.closed) rows.push(dim(`${marginOf(m)}${closureText(m.closed, selfPersonOf(ctx))}`, cols))
   return rows
 }

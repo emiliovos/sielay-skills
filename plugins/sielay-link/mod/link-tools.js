@@ -79,7 +79,7 @@ export function completeConversation(id, known, peer) {
 
 /**
  * @typedef {{
- *   client: { send: (b: object) => Promise<any>, peers: (o?: { onlineOnly?: boolean }) => Promise<any>, watch?: (b: object) => Promise<any>, closeSession?: (b: object) => Promise<any>, writeState?: (b: object) => Promise<any>, readState?: (b: object) => Promise<any> } | null,
+ *   client: { origin?: string, send: (b: object) => Promise<any>, peers: (o?: { onlineOnly?: boolean }) => Promise<any>, watch?: (b: object) => Promise<any>, closeSession?: (b: object) => Promise<any>, writeState?: (b: object) => Promise<any>, readState?: (b: object) => Promise<any> } | null,
  *   sessionRepo?: () => Promise<string|null|undefined>,
  *   sessionFrom: () => Promise<Record<string, unknown>>,
  *   conversationPeer: (id: string) => Promise<string|undefined>,
@@ -185,7 +185,7 @@ export async function runLinkTool(name, input, deps) {
       for (const r of results) {
         if (r?.ok === true && typeof r.conversation_id === 'string' && typeof r.to === 'string') await deps.rememberConversation(r.conversation_id, r.to)
       }
-      return { result: withNotice(results.length > 0 ? results.map(resultLine).join('\n') : 'El hub no devolvió resultados.') }
+      return { result: withNotice(results.length > 0 ? results.map(r => resultLine(r, deps.client?.origin)).join('\n') : 'El hub no devolvió resultados.') }
     }
 
     if (name === 'link_send') {
@@ -218,7 +218,7 @@ export async function runLinkTool(name, input, deps) {
       await deps.rememberConversation(sent.conversation_id, to)
       await noteSent({ conv: sent.conversation_id, to, end: body.end === true, gate: sent.gate, turn: sent.turn })
     }
-    return { result: withNotice(sendAnswer(sent, to ?? 'la otra sesión')) }
+    return { result: withNotice(sendAnswer(sent, to ?? 'la otra sesión', deps.client?.origin)) }
   } catch (err) {
     const e = /** @type {{ code?: string, field?: string, closedBy?: string, closedReason?: string }} */ (err ?? {})
     if (e.code === 'conversation_closed') {

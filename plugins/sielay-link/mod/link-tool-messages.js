@@ -2,6 +2,7 @@
 // the note after a send and the answer for a conversation that already ended.
 // Pure.
 
+import { heldTail } from './link-held-text.js'
 import { ADDRESS } from './link-tool-address.js'
 import { neutralizeBody } from './link-inbound-framing.js'
 
@@ -132,13 +133,14 @@ function stripReason(forecast) {
 /**
  * The first line of a send's answer: where it went, which turn of how many,
  * and what happens next (it runs by itself, waits for a person, or is held; an unknown gate claims nothing).
- * @param {{ gate?: string, turn?: unknown, turns_left?: unknown, forecast?: { gate?: unknown, reason?: unknown, mode_age_s?: unknown } }} sent @param {string} to the destination address
+ * @param {{ gate?: string, turn?: unknown, turns_left?: unknown, held?: unknown, forecast?: { gate?: unknown, reason?: unknown, mode_age_s?: unknown } }} sent @param {string} to the destination address
+ * @param {string} [origin] the hub's origin, for where a held send is released
  * @returns {string}
  */
-export function sentLine(sent, to) {
+export function sentLine(sent, to, origin) {
   const { turn, turns_left: left } = sent
   const turns = Number.isInteger(turn) && Number.isInteger(left) ? ` · turno ${turn} de ${Number(turn) + Number(left)}` : ''
-  if (sent.gate === 'held') return `Retenido para ${to}${turns} · espera que un admin lo libere`
+  if (sent.gate === 'held') return `Retenido para ${to}${turns}${heldTail(sent.held, origin)}`
   if (sent.gate === 'auto' && sent.forecast?.gate === 'strip') return `Va a la franja de ${to}${turns}${stripReason(sent.forecast)} · espera que una persona lo acepte`
   if (sent.gate === 'auto') return `Enviado a ${to}${turns} · corre solo`
   if (sent.gate === 'strip') return `En la franja de ${to}${turns} · espera que una persona lo acepte`
@@ -148,23 +150,25 @@ export function sentLine(sent, to) {
 /**
  * The model's answer to one send: the short line and the conversation id in
  * full on the next one (a reply needs it).
- * @param {{ gate?: string, turn?: unknown, turns_left?: unknown, conversation_id?: unknown }} sent @param {string} to
+ * @param {{ gate?: string, turn?: unknown, turns_left?: unknown, held?: unknown, conversation_id?: unknown }} sent @param {string} to
+ * @param {string} [origin] the hub's origin
  * @returns {string}
  */
-export function sendAnswer(sent, to) {
+export function sendAnswer(sent, to, origin) {
   const conv = typeof sent.conversation_id === 'string' ? `\nconv=${sent.conversation_id}` : ''
-  return `${sentLine(sent, to)}${conv}`
+  return `${sentLine(sent, to, origin)}${conv}`
 }
 
 /**
  * One line per recipient of a multi-send: sent (with its conv), already ended,
  * or refused in the same words as a single send.
  * @param {Record<string, any>} r
+ * @param {string} [origin] the hub's origin
  * @returns {string}
  */
-export function resultLine(r) {
+export function resultLine(r, origin) {
   const to = String(r?.to ?? '?')
-  if (r?.ok === true) return `${sentLine(r, to)}${typeof r.conversation_id === 'string' ? ` · conv=${r.conversation_id}` : ''}`
+  if (r?.ok === true) return `${sentLine(r, to, origin)}${typeof r.conversation_id === 'string' ? ` · conv=${r.conversation_id}` : ''}`
   const why = r?.code === 'conversation_closed'
     ? closedConversationNote({ closedBy: r.closed_by, closedReason: r.closed_reason }).split('\n')[0]
     : describeHubError({ kind: 'http', code: r?.code, field: r?.field, scope: r?.scope, successor: r?.successor, owner: r?.owner, message: `hub answered ${r?.status ?? '?'}` }, to)
