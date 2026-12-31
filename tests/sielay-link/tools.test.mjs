@@ -63,10 +63,10 @@ test('link_send: validated body with a client_msg_id; the conversation is rememb
   assert.deepEqual(remembered, [['c1', 'ana/laptop/api']])
 })
 
-test('link_send: a held message says it waits for an admin', async () => {
+test('link_send: a held message from an older hub names both people who can release it', async () => {
   const { d } = deps({ client: { send: async () => ({ id: 'm', conversation_id: 'c', turn: 1, turns_left: 9, gate: 'held', status: 'queued' }) } })
   const r = await runLinkTool('link_send', { to: 'a/b/c', text: 'x' }, d)
-  assert.equal(r.result, 'Retenido para a/b/c · turno 1 de 10 · espera que un admin lo libere\nconv=c')
+  assert.equal(r.result, 'Retenido para a/b/c · turno 1 de 10 · lo libera el dueño del equipo que lo recibe; si ese equipo ya no está activo, nadie puede liberarlo: un admin solo puede descartarlo y hay que mandarlo de nuevo\nconv=c')
 })
 
 test('link_send: a message that goes to the strip says a person has to accept it', async () => {

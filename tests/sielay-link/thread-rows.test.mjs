@@ -100,7 +100,7 @@ test('a turn with no mark is an indented row without number, the hour of the tex
 test('the state of a message we sent: waits in the strip, held by an admin, refused because the thread was closed', async () => {
   const s = session()
   assert.deepEqual((await s.outbound(at(19, 42), 'a', 'c1', S3, 1, 'va', { gate: 'strip' })).slice(1), ['   19:42  sielay-6 → sielay-3 · va', '   ⏸ en la franja de sielay-3'])
-  assert.deepEqual((await s.outbound(at(19, 43), 'b', 'c2', S3, 1, 'va', { gate: 'held' })).slice(-1), ['②  ⧗ retenido por un admin'])
+  assert.deepEqual((await s.outbound(at(19, 43), 'b', 'c2', S3, 1, 'va', { gate: 'held' })).slice(-1), ['②  ⧗ retenido, espera que lo liberen'])
   const gone = await s.outbound(at(19, 44), 'c', 'c3', S3, undefined, 'va', { closed: { by: undefined, reason: 'admin' } })
   assert.equal(gone.at(-1), '③  ✕ cerrado por un admin')
   const idle = await s.outbound(at(19, 45), 'd', 'c4', S3, undefined, 'va', { closed: { by: undefined, reason: 'idle' } })
