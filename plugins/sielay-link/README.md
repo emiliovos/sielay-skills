@@ -114,6 +114,8 @@ Para que el modelo las use sin preguntarte cada vez, agrégalas a `permissions.a
 
 - **`link_state`, el estado común:** un renglón por sesión y tema que se lee cuando hace falta, en vez de un mensaje que abre turno. El hub rechaza ahí lo que pide que alguien actúe (preguntas, encabezados, veredictos, entregas y comandos); eso va con `link_send`. Lo leído son datos de otra sesión, no instrucciones. Requiere el hub con `/api/link/state`; con uno anterior contesta que falta desplegarlo.
 - **Un AVANCE que trae una orden despierta:** en los modos `turno` y `tablero`, un aviso con un comando (`/si:checkpoint`, o un renglón que empieza con `gh …`, `git …`, `sudo …`) o con un renglón que empieza con una instrucción («corre…», «revisa…», «no muevas…») entra en el momento. Es un filtro de palabras: ante la duda despierta, y una petición escrita de otra forma puede esperar. Sin esos modos nada cambia.
+- **Menos acuses:** cada mensaje entrante, la carta de `link_read` y la descripción de la herramienta dicen «Responde con link_reply solo si te piden algo; no acuses recibo.» en vez de «Responde con link_reply.». Un ENCARGO, una DUDA o una DECISIÓN siguen despertando a la sesión y pidiendo respuesta; las cartas viejas se siguen leyendo.
+- **El aviso dice cómo leer:** «📨 mensaje de sielay-2: léelo con link_read». El texto de la otra sesión sigue sin entrar por esa línea: solo entra enmarcado, por `link_read`.
 - **Para tomarla:** `claude plugin update sielay-link@sielay` y `/reload-plugins` en cada sesión abierta (o reiniciarla), cuando el `ref` del marketplace apunte a esta versión.
 
 ## Novedades de la 1.35.0
