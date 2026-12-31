@@ -21,8 +21,8 @@
         "source": "git-subdir",
         "url": "https://github.com/emiliovos/sielay-skills.git",
         "path": "plugins/sielay-link",
-        "ref": "sielay-link-v1.36.0",
-        "sha": "657d33b6d7c845409c2a1fc1748533dd0535f877"
+        "ref": "sielay-link-v1.37.0",
+        "sha": "201761e3d4719af1aa4622d63015dda5012eb073"
       },
       "description": "Opcional. Conecta sesiones de Claude Code emparejadas por el hub de sielay: mensajes entre sesiones, franja para aceptar o rechazar, auto-ejecución solo entre pares en bypass o en modo auto y el avance de /si:build-auto en el hub (solo informa). Requiere un slot que crea un admin."
     },
