@@ -109,6 +109,11 @@ Para que el modelo las use sin preguntarte cada vez, agrégalas a `permissions.a
 { "permissions": { "allow": ["mcp__sielay-link__link_send", "mcp__sielay-link__link_reply", "mcp__sielay-link__link_peers", "mcp__sielay-link__link_read", "mcp__sielay-link__link_build_stage", "mcp__sielay-link__link_watch"] } }
 ```
 
+## Novedades de la 1.37.0
+
+- **Aviso de mensajes retenidos dentro de un acuerdo (`pact_held`):** dice entre qué sesiones, cuántos hay, desde cuándo (hora de CDMX) y que se ven en `/conexiones`. Lista hasta 10 conversaciones y dice cuántas quedaron sin listar. Nunca trae el texto de los mensajes, y una dirección que no tiene la forma `persona/máquina/sesión` no se muestra. Antes salía la línea genérica de «no sabe mostrar».
+- **Para tomarla:** `claude plugin update sielay-link@sielay` y `/reload-plugins` en cada sesión abierta (o reiniciarla), cuando el `ref` del marketplace apunte a esta versión.
+
 ## Novedades de la 1.35.0
 
 - **El hub distingue un aviso retenido de uno entregado:** un mensaje que espera el siguiente turno se confirma `quiet_held` y, al entrar, `injected`. El ack `quiet_held` requiere el hub con el soporte de `ack_outcomes` desplegado; sin él, el plugin se porta como antes (confirma `injected` al retener).
